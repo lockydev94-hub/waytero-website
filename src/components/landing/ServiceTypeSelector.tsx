@@ -12,6 +12,7 @@ import type { LandingLink, LandingPageType } from "@/lib/landingIndex";
 
 const ICONS: Partial<Record<LandingPageType, typeof Car>> = {
   CITY_CABS: Car,
+  CITY_CAR_RENTAL: Car,
   CITY_HOTELS: Building2,
   STATE_HOTELS: Building2,
   CITY_TOURS: MapPin,

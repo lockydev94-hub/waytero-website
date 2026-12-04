@@ -671,21 +671,47 @@ function Field({ children, label, error, className = "" }: {
 interface CabSearchFormProps {
   variant?: "hero" | "page";  // hero = compact overlay; page = full card
   initialCities?: PublicCity[];
+  /** Server-fetched trip types, so the first paint shows the bookable pills
+   *  instead of "Loading trip types…". */
+  initialTripTypes?: PublicTripType[];
+  /** A landing page for a place (railway station, airport, temple…) knows the
+   *  pickup before the customer types anything; the form opens with it filled
+   *  so the visitor only chooses where they are going. */
+  initialPickup?: {
+    label: string;
+    lat?: number | null;
+    lng?: number | null;
+    city_id?: number | null;
+    city_name?: string | null;
+  } | null;
+  /** Product the landing page sells (e.g. LOCAL for station transfers). */
+  initialTripType?: string | null;
 }
 
-export default function CabSearchForm({ variant = "page", initialCities = [] }: CabSearchFormProps) {
+export default function CabSearchForm({
+  variant = "page",
+  initialCities = [],
+  initialTripTypes = [],
+  initialPickup = null,
+  initialTripType = null,
+}: CabSearchFormProps) {
   const router     = useRouter();
   const [mapsKey, setMapsKey]     = useState<string | null>(process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? null);
   const [mapsReady, setMapsReady] = useState(false);
   const [cities, setCities]       = useState<PublicCity[]>(initialCities);
-  const [tripTypes, setTripTypes] = useState<PublicTripType[]>([]);
+  const [tripTypes, setTripTypes] = useState<PublicTripType[]>(initialTripTypes);
   const useCityMode               = !mapsKey || !mapsReady;
 
   // Deep-link preselect: /cabs?trip_type=AIRPORT (used by the /cabs/{trip}
   // landing pages' CTAs and the sitemap-linked trip pages).
   const [tripType, setTripType] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    return new URLSearchParams(window.location.search).get("trip_type") ?? "";
+    if (typeof window === "undefined") return initialTripType ?? "";
+    return (
+      new URLSearchParams(window.location.search).get("trip_type") ??
+      initialTripType ??
+      initialTripTypes[0]?.code ??
+      ""
+    );
   });
   // /cabs?city=bhubaneswar — landing-page city chips preselect the right
   // city by readable slug. Legacy `city_id` links are still resolved.
@@ -698,9 +724,23 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
       id: Number.isInteger(id) && id > 0 ? id : null,
     };
   });
-  const [pickup, setPickup]       = useState<LocationValue>({ label: "" });
+  const [pickup, setPickup]       = useState<LocationValue>(() =>
+    initialPickup?.label
+      ? {
+          label: initialPickup.label,
+          lat: initialPickup.lat ?? undefined,
+          lng: initialPickup.lng ?? undefined,
+          city_id: initialPickup.city_id ?? undefined,
+          city_name: initialPickup.city_name ?? undefined,
+        }
+      : { label: "" },
+  );
   const [drop, setDrop]           = useState<LocationValue>({ label: "" });
   const [pax, setPax]             = useState(1);
+  // One trip type, two journeys: set on Local and Cab Rent, where the return
+  // leg is a route question rather than a different product (Outstation's
+  // round trip is the ROUND_TRIP type).
+  const [returnToPickup, setReturnToPickup] = useState(false);
   const [dateTime, setDateTime]   = useState<{ date: Date | null; hour: number; minute: number }>({
     date: null, hour: 9, minute: 0,
   });
@@ -711,7 +751,22 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
   const [tripTypeOpen, setTripTypeOpen] = useState(false);
   // Currently-selected city — drives the city chip and biases Google
   // Places autocomplete so suggestions stay inside the customer's city.
-  const [selectedCity, setSelectedCity] = useState<PublicCity | null>(null);
+  const [selectedCity, setSelectedCity] = useState<PublicCity | null>(() => {
+    if (initialCities.length === 0) return null;
+    const linked = deepLinkCity.slug
+      ? findCityBySlug(initialCities, deepLinkCity.slug)
+      : deepLinkCity.id
+        ? initialCities.find((c) => c.id === deepLinkCity.id)
+        : undefined;
+    const prefilled = initialPickup?.city_id
+      ? initialCities.find((c) => c.id === initialPickup.city_id)
+      : undefined;
+    const bbs = initialCities.find((c) => c.city_code === "BBS");
+    const withCoords = initialCities.find(
+      (c) => c.latitude != null && c.longitude != null,
+    );
+    return prefilled ?? linked ?? bbs ?? withCoords ?? initialCities[0] ?? null;
+  });
   const tripTypeRef = useRef<HTMLDivElement>(null);
   const cityChipRef = useRef<HTMLDivElement>(null);
   const [cityChipOpen, setCityChipOpen] = useState(false);
@@ -793,9 +848,14 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
       : deepLinkCity.id
         ? cities.find(c => c.id === deepLinkCity.id)
         : undefined;
+    // A place-page prefill outranks the generic default: the fare must price
+    // from the city that place actually belongs to.
+    const prefilled = initialPickup?.city_id
+      ? cities.find(c => c.id === initialPickup.city_id)
+      : undefined;
     const bbs = cities.find(c => c.city_code === "BBS");
     const withCoords = cities.find(c => c.latitude != null && c.longitude != null);
-    setSelectedCity(linked ?? bbs ?? withCoords ?? cities[0] ?? null);
+    setSelectedCity(prefilled ?? linked ?? bbs ?? withCoords ?? cities[0] ?? null);
   }, [cities, selectedCity, deepLinkCity]);
 
   // Fetch active trip types — these are the only bookable trip types.
@@ -825,6 +885,11 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
   const isRental = tripType === "DAILY";
   const requiresReturnDate = tripType === "ROUND_TRIP" || isRental;
   const isRoundTrip = tripType === "ROUND_TRIP";
+  const isLocal = tripType === "LOCAL";
+  // Local rides and Cab Rent stay on their own price sheet; the journey choice
+  // only tells the server the route is driven twice.
+  const isReturnJourney = isRoundTrip || (isLocal && returnToPickup) || (isRental && returnToPickup);
+  const showsJourneyChoice = isLocal || tripType === "OUTSTATION" || isRoundTrip || isRental;
 
   const rentalDays = (() => {
     if (!isRental || !dateTime.date || !returnDateTime.date) return 1;
@@ -888,6 +953,9 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
     if (pickup.lng)    params.set("plng", String(pickup.lng));
     if (drop.lat)      params.set("dlat", String(drop.lat));
     if (drop.lng)      params.set("dlng", String(drop.lng));
+    // The results page re-checks the trip and creates the booking with this
+    // flag, so the server doubles the measured route.
+    if (isReturnJourney) params.set("return_to_pickup", "1");
     if (requiresReturnDate && returnDateTime.date) {
       const rd = returnDateTime.date;
       params.set("return_date",
@@ -920,11 +988,12 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
     // results page doesn't hang waiting on `distanceKm` to resolve.
     if (pickup.lat && pickup.lng && drop.lat && drop.lng) {
       const km = await resolveDistanceKm(pickup.lat, pickup.lng, drop.lat, drop.lng);
-      params.set("distance_km", String(isRoundTrip ? km * 2 : km));
+      params.set("distance_km", String(isReturnJourney ? km * 2 : km));
     } else {
       let defaultKm = 30;
       if (tripType === "LOCAL") {
-        defaultKm = 10;
+        // A local return is two legs of the same in-city ride.
+        defaultKm = isReturnJourney ? 20 : 10;
       } else if (isRental) {
         // The daily package allows 100 km per day; the customer has not named a
         // route, so the package allowance is the honest default.
@@ -1025,7 +1094,7 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
             return (
               <button
                 key={t.code} type="button"
-                onClick={() => setTripType(t.code)}
+                onClick={() => { setTripType(t.code); setReturnToPickup(false); }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all
                   ${active
                     ? "bg-[#F05A22] text-white shadow-[0_2px_12px_rgba(240,90,34,0.35)]"
@@ -1038,6 +1107,40 @@ export default function CabSearchForm({ variant = "page", initialCities = [] }: 
             );
           })}
         </div>
+
+        {/* One way / Round trip — same two journeys for Local, Outstation and
+            Cab Rent; the stops on the results page turn the return leg into
+            kilometres. */}
+        {showsJourneyChoice && (
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
+            {[
+              { label: "One way", value: false },
+              { label: isRental ? "Return to pickup" : "Round trip", value: true },
+            ].map((option) => {
+              const active = isReturnJourney === option.value;
+              return (
+                <button
+                  key={option.label}
+                  type="button"
+                  onClick={() => {
+                    if (tripType === "OUTSTATION" || tripType === "ROUND_TRIP") {
+                      setTripType(option.value ? "ROUND_TRIP" : "OUTSTATION");
+                      return;
+                    }
+                    setReturnToPickup(option.value);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                    active
+                      ? "bg-ink text-white"
+                      : "bg-white text-ink-3 border border-ink-7 hover:border-[#F05A22]/40 hover:text-[#F05A22]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       </div>
 

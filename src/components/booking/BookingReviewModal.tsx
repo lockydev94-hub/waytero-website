@@ -43,7 +43,12 @@ import type {
   FareBreakdownItem,
   CouponApplyOut,
 } from "@/services/cabService";
+import { useTaxConfig } from "@/lib/useTaxConfig";
+import { bookingTaxNote } from "@/lib/taxConfig";
 import { COUPON_FUNDING_LABELS } from "@/services/cabService";
+import publicCmsService from "@/services/publicCms";
+import { cabLadder } from "@/lib/cancellationLadder";
+import TermsAcceptGate from "./TermsAcceptGate";
 
 export interface BookingReviewModalProps {
   open: boolean;
@@ -104,10 +109,35 @@ export default function BookingReviewModal({
   offerTitle,
   onConfirm,
 }: BookingReviewModalProps) {
+  const taxConfig = useTaxConfig();
   const [coupon, setCoupon] = useState("");
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [couponResult, setCouponResult] = useState<CouponApplyOut | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  // Cancellation terms come from the live ladder the refund engine enforces,
+  // so the checkout can't quote numbers the engine would not apply.
+  const [terms, setTerms] = useState<string[]>([]);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setTermsAccepted(false);
+      return;
+    }
+    let cancelled = false;
+    void publicCmsService.getCancellationPolicy().then((policy) => {
+      if (cancelled || !policy) return;
+      setTerms(
+        cabLadder(policy.cab).map(
+          (row) =>
+            `${row.tier} — ${row.refund === "No refund" ? "no refund" : row.refund}.`,
+        ),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   // ── Trip detail editing ──────────────────────────────────────────────────
   const [editing, setEditing] = useState(false);
@@ -207,6 +237,34 @@ export default function BookingReviewModal({
   }, [open, bookingKey]);
 
   const subtotal = useMemo(() => Number(selected.total ?? 0), [selected.total]);
+  // The chosen card's own lines, so the customer sees what the upfront fare is
+  // made of — including a night-pickup surcharge when the card charges one.
+  const fareLines = useMemo(() => {
+    const pkg = selected.package;
+    const rows: { label: string; value: number }[] = [];
+    const push = (label: string, value: number | undefined) => {
+      if (value && value > 0) rows.push({ label, value });
+    };
+    if (pkg) {
+      rows.push({
+        label: `Package (${pkg.included_hours}h / ${pkg.included_km}km${pkg.days > 1 ? ` × ${pkg.days}` : ""})`,
+        value: Number(pkg.price),
+      });
+      push(`Extra hours (${Number(pkg.extra_hours)}h)`, Number(pkg.extra_hour_charge));
+      push(`Extra km (${Number(pkg.extra_km)}km)`, Number(pkg.extra_km_charge));
+      push("Driver allowance", Number(pkg.driver_allowance));
+      push("Night pickup", Number(pkg.night_charge));
+      push("Midnight return", Number(pkg.midnight_charge));
+    } else {
+      push("Base fare", Number(selected.base_fare));
+      push(
+        selected.is_night ? "Distance + night charge" : "Distance charge",
+        Number(selected.distance_charge) + Number(selected.night_charge_applied),
+      );
+      push("Driver allowance", Number(selected.driver_allowance));
+    }
+    return rows;
+  }, [selected]);
   const discount = couponResult?.valid ? Number(couponResult.discount_amount) : 0;
   // Server owns the payable total — booking creation re-validates with the
   // same rules, so never recompute the discount client-side.
@@ -514,6 +572,20 @@ export default function BookingReviewModal({
                 <div className="text-base font-extrabold text-ink">{INR(subtotal)}</div>
               </div>
             </div>
+            {fareLines.length > 0 && (
+              <div className="rounded-xl border border-ink-8 divide-y divide-ink-8">
+                {fareLines.map((line) => (
+                  <div key={line.label} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                    <span className="text-ink-3">{line.label}</span>
+                    <span className="font-semibold text-ink tabular-nums">{INR(line.value)}</span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between gap-3 px-3 py-2 text-xs bg-ink-9/40">
+                  <span className="font-bold text-ink">Estimated total</span>
+                  <span className="font-extrabold text-ink tabular-nums">{INR(subtotal)}</span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Coupon block ──────────────────────────────── */}
@@ -608,7 +680,7 @@ export default function BookingReviewModal({
                 <div className="text-[11px] uppercase tracking-wider text-white/60">
                   {couponResult?.valid ? "Total payable" : "Upfront fare"}
                 </div>
-                <div className="text-xs text-white/60 mt-1">GST added at trip close</div>
+                <div className="text-xs text-white/60 mt-1">{bookingTaxNote(taxConfig)}</div>
               </div>
               <div className="text-3xl font-extrabold">{INR(finalAmount)}</div>
             </div>
@@ -616,6 +688,14 @@ export default function BookingReviewModal({
         </div>
 
         <div className="px-5 sm:px-7 pb-6 sm:pb-7 flex-shrink-0 border-t border-ink-8 pt-4 bg-white">
+          <div className="mb-3">
+            <TermsAcceptGate
+              terms={terms}
+              accepted={termsAccepted}
+              onAcceptedChange={setTermsAccepted}
+              hint="Fare and cancellation rules · read before you book"
+            />
+          </div>
           <button
             type="button"
             onClick={() =>
@@ -625,8 +705,20 @@ export default function BookingReviewModal({
                   : {},
               )
             }
-            disabled={submitting || applyingCoupon || editing || !scheduled}
-            title={!scheduled ? "Choose a pickup date and time first" : undefined}
+            disabled={
+              submitting ||
+              applyingCoupon ||
+              editing ||
+              !scheduled ||
+              (terms.length > 0 && !termsAccepted)
+            }
+            title={
+              !scheduled
+                ? "Choose a pickup date and time first"
+                : terms.length > 0 && !termsAccepted
+                  ? "Accept the fare and cancellation rules first"
+                  : undefined
+            }
             className="w-full h-12 rounded-xl text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 shadow-[0_4px_20px_rgba(240,90,34,0.40)] disabled:opacity-60"
             style={{ background: "linear-gradient(135deg,#F05A22,#E04A12)" }}
           >
@@ -637,9 +729,11 @@ export default function BookingReviewModal({
             )}
             {submitting ? "Creating booking…" : "Confirm & Book"}
           </button>
-          <p className="mt-3 text-[11px] text-center text-ink-4">
-            Your booking is free to cancel before driver acceptance.
-          </p>
+          {terms.length > 0 && !termsAccepted && (
+            <p className="mt-3 text-[11px] text-center text-ink-4">
+              Accept the fare and cancellation rules to create this booking.
+            </p>
+          )}
         </div>
       </div>
     </div>

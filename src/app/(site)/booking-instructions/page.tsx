@@ -6,7 +6,14 @@ import CancellationFactsBand from "@/components/sections/CancellationFactsBand";
 import { CtaSection } from "@/components/renderers";
 import { getPageBody, resolvePage, sourceNote } from "@/lib/pageBody";
 import { PAGE_BODIES } from "@/content/pageBodies";
-import { getAvailability, serviceVisible, type ServiceKey } from "@/lib/availability";
+import {
+  getAvailability,
+  hiddenServices,
+  mentionsHiddenService,
+  serviceVisible,
+  stripHiddenServiceCopy,
+  type ServiceKey,
+} from "@/lib/availability";
 import { pageMetadata, type SeoContent } from "@/services/seoService";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
 
@@ -29,7 +36,30 @@ const STARTERS: { key: ServiceKey; label: string; href: string; icon: typeof Car
 
 export default async function BookingInstructionsPage() {
   const [state, av] = await Promise.all([getPageBody("booking-instructions"), getAvailability()]);
-  const page = resolvePage(state, PAGE_BODIES["booking-instructions"]);
+  const body = resolvePage(state, PAGE_BODIES["booking-instructions"]);
+  const hidden = hiddenServices(av);
+
+  // The guide is written service by service. A switched-off vertical's step
+  // goes away, and the remaining steps are renumbered so "1, 3, 4" never
+  // appears in a how-to.
+  const sections = body.sections
+    .filter(
+      (section) =>
+        !mentionsHiddenService(section.heading, hidden) &&
+        !mentionsHiddenService(section.body, hidden),
+    )
+    .map((section, index) => ({
+      ...section,
+      heading: hidden.length
+        ? section.heading.replace(/^\d+\.\s*/, `${index + 1}. `)
+        : section.heading,
+    }));
+  const page = {
+    ...body,
+    title: stripHiddenServiceCopy(body.title, hidden),
+    description: stripHiddenServiceCopy(body.description, hidden),
+    sections,
+  };
 
   return (
     <>

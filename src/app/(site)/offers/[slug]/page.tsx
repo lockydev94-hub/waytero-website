@@ -12,6 +12,7 @@ import JsonLd, {
   breadcrumbList,
   webPageSchema,
 } from "@/components/sections/JsonLd";
+import { getAvailability, serviceVisible } from "@/lib/availability";
 
 // ── Server data ────────────────────────────────────────────────────────────
 // Raw fetch (not axios) — this runs in generateMetadata/generateStaticParams
@@ -75,25 +76,31 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function OfferDetailPage({ params }: Props) {
   const { slug } = await params;
-  const offer = await fetchOffer(slug);
+  const [offer, av] = await Promise.all([fetchOffer(slug), getAvailability()]);
   if (!offer?.title) notFound();
+  // An offer for a vertical the platform has switched off is a dead coupon:
+  // the booking page it points at 404s, so the offer page goes with it.
+  if (!serviceVisible(av, offer.service_type)) notFound();
 
-  // Product + Offer JSON-LD — only factual fields the DB backs (no price:
+  // Service + Offer JSON-LD — only factual fields the DB backs (no price:
   // coupon discounts have no fixed price; no aggregateRating: no reviews).
-  // Image is required for product rich results, so the site OG asset is the
-  // fallback for an offer whose admin did not upload artwork.
+  // A discount on a cab/hotel/tour booking is a promotional Service offer,
+  // not a retail Product — Product markup made Search Console demand shipping,
+  // return-policy and review fields that a coupon does not have. The site OG
+  // asset keeps an image on every offer page.
   const pageUrl = `${appUrl()}/offers/${offer.slug}`;
   const image = absoluteImage(offer.image_url);
-  const productJsonLd = {
+  const serviceJsonLd = {
     "@context": "https://schema.org",
-    "@type": "Product",
-    "@id": `${pageUrl}#product`,
+    "@type": "Service",
+    "@id": `${pageUrl}#service`,
     name: offer.title,
     description: offer.short_description || undefined,
-    image: [image],
+    image,
     url: pageUrl,
     category: `${offer.service_type} offer`,
-    brand: { "@type": "Brand", name: "WayTero" },
+    serviceType: `${offer.service_type} booking`,
+    provider: { "@id": `${appUrl()}/#organization` },
     offers: {
       "@type": "Offer",
       "@id": `${pageUrl}#offer`,
@@ -121,7 +128,7 @@ export default async function OfferDetailPage({ params }: Props) {
   return (
     <>
       <JsonLd data={webPage} />
-      <JsonLd data={productJsonLd} />
+      <JsonLd data={serviceJsonLd} />
       <JsonLd data={crumbs} />
       <OfferDetail offer={offer} />
     </>

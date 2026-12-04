@@ -33,7 +33,10 @@ export type SectionKey =
   | "BLOG"
   // Not a CMS section: the place-pickup strip is injected under the tours
   // band by HomepageServer, never stored in the homepage layout.
-  | "LANDMARKS";
+  | "LANDMARKS"
+  // Not a CMS section either: the live cab fleet band is injected directly
+  // under RIDE_TYPES from the published rate card.
+  | "CAB_FLEET";
 
 export interface HomepageSection {
   id: number;

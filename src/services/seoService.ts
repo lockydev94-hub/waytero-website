@@ -13,6 +13,12 @@
 
 import { publicCmsService } from "@/services/publicCms";
 import { BRAND } from "@/lib/brand";
+import {
+  getAvailability,
+  hiddenServices,
+  mentionsHiddenService,
+  stripHiddenServiceCopy,
+} from "@/lib/availability";
 
 const BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
@@ -42,7 +48,10 @@ export const STATIC_SEO: Record<string, SeoContent> = {
     // The homepage targets the ONE thing the business can deliver: cabs in
     // Bhubaneswar. The tagline stays as the brand line in the header, not as
     // the <title> — "Explore More. Travel Better." ranks for nothing.
-    title: "Cab & Tour Booking in Bhubaneswar",
+    // Matches the homepage <h1> exactly — the page targets "cab booking in
+    // Bhubaneswar, Odisha", and the old "Cab & Tour…" title competed with
+    // the H1 instead of reinforcing it.
+    title: "Cab Booking in Bhubaneswar, Odisha",
     description:
       "Book local, airport and outstation cabs in Bhubaneswar with upfront fares, verified drivers and a local support desk. Odisha tours and hotels on one platform.",
     keywords: [
@@ -150,6 +159,42 @@ export function absoluteImage(
   return absoluteUrl(value) ?? absoluteUrl(fallback) ?? `${appUrl()}${fallback}`;
 }
 
+/**
+ * Dimensions we actually know, or null for an arbitrary page photo.
+ *
+ * `toMetadata` used to stamp 1200×630 on every social image. Page images come
+ * from the hotel/tour/blog/route catalogues and are commonly 1200×675 or
+ * 1200×800, so the declared size disagreed with the file on 45 sitemap URLs —
+ * scrapers may crop or reject the card. Only the bundled card and the platform
+ * OG upload are guaranteed 1.91:1; everything else leaves the optional
+ * width/height tags off. The fallback is what `absoluteImage` picks when the
+ * page has no image of its own.
+ */
+function knownSocialImageSize(
+  url: string,
+): { width: number; height: number } | null {
+  const clean = url.split(/[?#]/)[0];
+  if (
+    clean.endsWith("/og-image.png") ||
+    /\/waytero\/platform\/og_image_[^/]+$/.test(clean)
+  ) {
+    return { width: 1200, height: 630 };
+  }
+  return null;
+}
+
+// Every page carries the brand's alternate spellings. A brand query is the
+// cheapest traffic a young domain can win, and Google only treats "Way Tero"
+// as this business if the pages say so somewhere crawler-visible. Deduped, so
+// a page that already lists the alias is not repeated.
+function brandKeywords(raw: string[] | undefined): string[] {
+  const list = [...(raw ?? [])];
+  for (const alias of BRAND.aliases) {
+    if (!list.some((k) => k.toLowerCase() === alias.toLowerCase())) list.push(alias);
+  }
+  return list;
+}
+
 export function toMetadata(
   seo: SeoContent,
   path: string,
@@ -162,10 +207,11 @@ export function toMetadata(
   // og:image at all — 25 of 94 URLs were in that state, and a shared link to
   // any of them rendered bare. Fall back to the site-wide card instead.
   const socialImage = absoluteImage(seo.image);
+  const socialSize = knownSocialImageSize(socialImage);
   return {
     title: normalizeTitle(seo.title),
     description: seo.description,
-    keywords: seo.keywords,
+    keywords: brandKeywords(seo.keywords),
     alternates: {
       canonical,
       languages: { "en-in": canonical, en: canonical, "x-default": canonical },
@@ -178,7 +224,13 @@ export function toMetadata(
       siteName: "WayTero",
       title: seo.title,
       description: seo.description,
-      images: [{ url: socialImage, width: 1200, height: 630, alt: seo.title }],
+      images: [
+        {
+          url: socialImage,
+          ...(socialSize ?? {}),
+          alt: seo.title,
+        },
+      ],
       ...(extra?.openGraph as object | undefined),
     },
     twitter: {
@@ -219,16 +271,31 @@ export async function pageMetadata(
   path: string,
   fallback: SeoContent,
 ): Promise<import("next").Metadata> {
-  const [pages, profile] = await Promise.all([
+  const [pages, profile, av] = await Promise.all([
     getSiteSeoMap(),
     publicCmsService.getPlatformProfile(),
+    getAvailability(),
   ]);
   const db = pages[key.replace(/-/g, "_")];
+  const hidden = hiddenServices(av);
+  const rawDescription = db?.description?.trim() || fallback.description;
+  // The vertical filter matches whole words, so an innocent verb can trip it
+  // ("how long it stays on your device" matched the hotel noun "stays") and
+  // remove the only sentence, leaving the page with no <meta description> at
+  // all. A page must always keep a description, so fall back to the unfiltered
+  // copy rather than shipping none.
+  const description =
+    stripHiddenServiceCopy(rawDescription, hidden).trim() || rawDescription;
   return toMetadata(
     {
-      title: db?.title?.trim() || fallback.title,
-      description: db?.description?.trim() || fallback.description,
-      keywords: fallback.keywords,
+      title: stripHiddenServiceCopy(
+        db?.title?.trim() || fallback.title,
+        hidden,
+      ),
+      description,
+      keywords: (fallback.keywords ?? []).filter(
+        (keyword) => !mentionsHiddenService(keyword, hidden),
+      ),
       image: fallback.image || profile.og_image_url || "/og-image.png",
     },
     path,
@@ -268,10 +335,21 @@ export async function resolveSeo(
     ...(fallback.keywords ?? []),
   ].filter((k, i, arr) => k && arr.indexOf(k) === i);
 
+  // Admin/DB copy often names all three verticals. A switched-off vertical
+  // must not appear in a title, description or keyword list either.
+  const hidden = hiddenServices(await getAvailability());
+  const safeTitle = hidden.length ? stripHiddenServiceCopy(title, hidden) : title;
+  const safeDescription = hidden.length
+    ? stripHiddenServiceCopy(description, hidden)
+    : description;
+  const safeKeywords = hidden.length
+    ? keywords.filter((keyword) => !mentionsHiddenService(keyword, hidden))
+    : keywords;
+
   return {
-    title,
-    description,
-    keywords,
+    title: safeTitle || title,
+    description: safeDescription || description,
+    keywords: safeKeywords,
     image: overrides?.image || db?.image_url || profile.og_image_url || "/og-image.png",
   };
 }

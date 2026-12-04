@@ -171,16 +171,19 @@ export default async function ToursInCityPage({
   const landing = cityLanding(refs, "CITY_TOURS", name);
   if (landing) permanentRedirect(landing.canonical_path);
 
+  const hotelVisible = serviceVisible(av, "HOTEL");
   const [tours, hotelCities] = await Promise.all([
     loadTours(city.city_id),
-    loadHotelCities(),
+    hotelVisible ? loadHotelCities() : Promise.resolve([]),
   ]);
   if (tours.length === 0) notFound();
 
   const path = tourCityPath(name);
   // Only link a hotel city path when that city actually has hotel supply;
   // an empty city page would be a soft 404 and a broken internal link.
-  const hotelLanding = cityLanding(refs, "CITY_HOTELS", name);
+  const hotelLanding = hotelVisible
+    ? cityLanding(refs, "CITY_HOTELS", name)
+    : undefined;
   const hasHotelSupply = hotelCities.some(
     (c) => citySlug(c.name) === citySlug(name) && Number(c.hotel_count ?? 0) > 0,
   );

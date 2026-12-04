@@ -3,7 +3,9 @@ import { Users, Info } from "lucide-react";
 import { Container, Section, SectionHeader, MotionStagger, MotionStaggerItem } from "@/components/ui";
 import { API_BASE } from "@/lib/apiBase";
 import { fetchCabPriceList, inr, standardPackage, type CabPriceClass } from "@/lib/cabPrices";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
 import type { CabCityRow } from "@/lib/cabCity";
+import { categorySlug } from "@/lib/cabFleet";
 
 /* ============================================================
    CabVehicleFares — "what does a ride actually cost" band.
@@ -67,7 +69,10 @@ export default async function CabVehicleFares({
 }) {
   if (!city || city.pricing_source === "none") return null;
 
-  const priceList = await fetchCabPriceList(city.id);
+  const [priceList, taxConfig] = await Promise.all([
+    fetchCabPriceList(city.id),
+    fetchTaxConfig(),
+  ]);
   const classes = priceList ? cardRows(priceList.classes) : [];
 
   if (classes.length > 0) {
@@ -77,7 +82,7 @@ export default async function CabVehicleFares({
           <SectionHeader
             eyebrow="Real fares"
             title={`Cab types and what they cost in ${priceList?.city_name ?? city.name}`}
-            subtitle="Local hire is sold as a package: a set number of hours and kilometres at a fixed price. Your exact total — package, extra distance and taxes — is itemised before you pay."
+            subtitle={`Local hire is sold as a package: a set number of hours and kilometres at a fixed price. Your exact total — package and extra distance${taxConfig.gstEnabled ? " and taxes" : ""} — is itemised before you pay.`}
             accent="primary"
             underline
             scale="home"
@@ -90,7 +95,14 @@ export default async function CabVehicleFares({
               return (
                 <MotionStaggerItem key={cls.vehicle_class}>
                   <div className="flex h-full flex-col rounded-2xl bg-white p-5 shadow-[0_10px_30px_-22px_rgba(16,24,40,0.45)] ring-1 ring-black/[0.05] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-wt-lg">
-                    <h3 className="text-base font-bold text-ink">{cls.vehicle_label}</h3>
+                    <h3 className="text-base font-bold text-ink">
+                      <Link
+                        href={`/cabs/cars/category/${categorySlug(cls.category_name)}`}
+                        className="transition-colors hover:text-primary-600"
+                      >
+                        {cls.vehicle_label}
+                      </Link>
+                    </h3>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-4">
                       {cls.seating_capacity != null && (
                         <span className="inline-flex items-center gap-1.5">
@@ -115,8 +127,11 @@ export default async function CabVehicleFares({
           <p className="mt-4 flex items-start gap-2 text-[11.5px] leading-relaxed text-ink-4">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Prices are per vehicle, pre-tax. The driver allowance is inside the
-              package price; tolls and parking are billed as they occur.{" "}
+              {taxConfig.gstEnabled
+                ? "Prices are per vehicle, pre-tax."
+                : "Prices are per vehicle."}{" "}
+              The driver allowance is inside the package price; tolls and parking
+              are billed as they occur.{" "}
               <Link href="/cabs/prices" className="font-bold text-primary-700 hover:underline">
                 See the full price list
               </Link>
@@ -166,7 +181,7 @@ export default async function CabVehicleFares({
         <SectionHeader
           eyebrow="Real fares"
           title={`Cab types and what they cost in ${matrix.city_name}`}
-          subtitle={`Every vehicle we price for a ${tripLabel}, at a sample ${sampleKm} km. The exact total — base fare, per-km, driver allowance and taxes — is itemised before you pay.`}
+          subtitle={`Every vehicle we price for a ${tripLabel}, at a sample ${sampleKm} km. The exact total — base fare, per-km${taxConfig.gstEnabled ? ", driver allowance and taxes" : " and driver allowance"} — is itemised before you pay.`}
           accent="primary"
           underline
           scale="home"
@@ -175,7 +190,14 @@ export default async function CabVehicleFares({
           {rows.map((r) => (
             <MotionStaggerItem key={r.vehicle_category}>
               <div className="flex h-full flex-col rounded-2xl bg-white p-5 shadow-[0_10px_30px_-22px_rgba(16,24,40,0.45)] ring-1 ring-black/[0.05] transition-all duration-300 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-wt-lg">
-                <h3 className="text-base font-bold text-ink">{r.vehicle_category}</h3>
+                <h3 className="text-base font-bold text-ink">
+                  <Link
+                    href={`/cabs/cars/category/${categorySlug(r.vehicle_category)}`}
+                    className="transition-colors hover:text-primary-600"
+                  >
+                    {r.vehicle_category}
+                  </Link>
+                </h3>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-4">
                   {r.seats != null && (
                     <span className="inline-flex items-center gap-1.5">
@@ -188,7 +210,8 @@ export default async function CabVehicleFares({
                   {inr(r.estimated_total as number | string)}
                 </p>
                 <p className="mt-1 text-[11px] leading-relaxed text-ink-4">
-                  sample {sampleKm} km {tripLabel} · taxes shown at checkout
+                  sample {sampleKm} km {tripLabel}
+                  {taxConfig.gstEnabled ? " · taxes shown at checkout" : ""}
                   {r.source === "default" ? " · platform-standard rates" : ""}
                 </p>
               </div>

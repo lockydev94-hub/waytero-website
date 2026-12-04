@@ -152,10 +152,11 @@ export default async function TourDetailsPage({ params }: Props) {
   if (!tour?.package_name) notFound();
 
   // Structured data is server-rendered so crawlers see it in the initial
-  // HTML. Product carries the commercial fields Google's product snippets
-  // read; image is never omitted — a missing image is a critical merchant
-  // listing error, so the site-wide OG asset is the honest fallback when a
-  // package has no photo.
+  // HTML. A tour package is a booked Service, not a retail Product: marking
+  // it Product made Search Console ask for shipping, return-policy and review
+  // fields a guided tour does not have. The Service node still carries the
+  // live starting price. Image is never omitted — the site-wide OG asset is
+  // the honest fallback when a package has no photo.
   const pageUrl = `${appUrl()}/tours/${slug}`;
   const description =
     tour.short_description ||
@@ -177,17 +178,29 @@ export default async function TourDetailsPage({ params }: Props) {
           seller: { "@id": `${appUrl()}/#organization` },
         }
       : null;
-  const productJsonLd: Record<string, unknown> = {
+  const serviceJsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
-    "@type": "Product",
-    "@id": `${pageUrl}#product`,
+    "@type": "Service",
+    "@id": `${pageUrl}#service`,
     name: tour.package_name,
     description,
-    image: [image],
+    image,
     url: pageUrl,
     category: "Tour package",
-    ...(tour.package_code ? { sku: tour.package_code } : {}),
-    brand: { "@type": "Brand", name: "WayTero" },
+    serviceType: "Guided tour package",
+    ...(tour.destination
+      ? { areaServed: { "@type": "Place", name: tour.destination } }
+      : {}),
+    ...(tour.package_code
+      ? {
+          identifier: {
+            "@type": "PropertyValue",
+            propertyID: "packageCode",
+            value: tour.package_code,
+          },
+        }
+      : {}),
+    provider: { "@id": `${appUrl()}/#organization` },
     ...(offer ? { offers: offer } : {}),
   };
   const tripJsonLd = touristTripSchema({
@@ -213,7 +226,7 @@ export default async function TourDetailsPage({ params }: Props) {
   return (
     <>
       <JsonLd data={webPage} />
-      <JsonLd data={productJsonLd} />
+      <JsonLd data={serviceJsonLd} />
       <JsonLd data={tripJsonLd} />
       <JsonLd data={crumbs} />
       <Suspense fallback={null}>

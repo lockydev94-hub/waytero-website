@@ -26,6 +26,7 @@ import { getLandingRefs } from "@/lib/landingIndex";
 import { getAvailability, serviceVisible } from "@/lib/availability";
 import { getPageBody } from "@/lib/pageBody";
 import { TRIP_SLUGS } from "@/lib/cabTrips";
+import { categorySlug } from "@/lib/cabFleet";
 import { citySlug } from "@/lib/citySlug";
 import { cityTourContent } from "@/lib/cityTourContent";
 
@@ -36,6 +37,18 @@ import { cityTourContent } from "@/lib/cityTourContent";
 export const revalidate = 900;
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://waytero.com";
+
+/** A stable <lastmod> for URLs whose copy is code-authored or whose date we do
+ *  not track (hubs, trip types, price lists, car models, routes).
+ *
+ *  These entries used `new Date()`, so every URL's lastmod equalled the moment
+ *  the sitemap was regenerated — and it regenerates every 15 minutes. Google
+ *  treats a lastmod that changes without the page changing as noise and starts
+ *  ignoring the field, which costs us the crawl-priority signal that makes a
+ *  genuinely updated page recrawl quickly. Bump this date in the same change
+ *  that edits a static page's copy. Rows that carry a real updated_at (landing
+ *  pages, hotels, tours, blog posts) keep using it. */
+const SITE_UPDATED = new Date("2026-11-29T00:00:00.000Z");
 
 interface HotelRow {
   slug?: string | null;
@@ -147,8 +160,6 @@ const tourImage = (t: TourRow): string[] =>
   );
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
-
   // Hidden verticals (disabled or zero supply) are 404 site-wide, so they
   // must not appear in the sitemap either — a crawled 404 wastes budget and
   // re-teaches Google URLs we no longer serve.
@@ -167,30 +178,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     );
 
   const staticUrls: MetadataRoute.Sitemap = [
-    { url: appUrl, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: appUrl, lastModified: SITE_UPDATED, changeFrequency: "daily", priority: 1 },
     // `/cabs/prices` is not listed: it renders the serviced city's card and
     // canonicalises to /cabs/prices/{city}, which the city block below adds.
     ...(cabVisible
       ? [
-          { url: `${appUrl}/cabs`, lastModified: now, changeFrequency: "daily" as const, priority: 0.9 },
+          { url: `${appUrl}/cabs`, lastModified: SITE_UPDATED, changeFrequency: "daily" as const, priority: 0.9 },
+          { url: `${appUrl}/self-drive`, lastModified: SITE_UPDATED, changeFrequency: "daily" as const, priority: 0.9 },
           // The index of every place page — the crawl path that makes the
           // individual PLACE_CABS pages two clicks from the homepage.
           ...(landingRefs.some((r) => r.page_type === "PLACE_CABS")
-            ? [{ url: `${appUrl}/places`, lastModified: now, changeFrequency: "weekly" as const, priority: 0.8 }]
+            ? [{ url: `${appUrl}/places`, lastModified: SITE_UPDATED, changeFrequency: "weekly" as const, priority: 0.8 }]
             : []),
         ]
       : []),
-    ...(hotelVisible ? [{ url: `${appUrl}/hotels`, lastModified: now, changeFrequency: "daily" as const, priority: 0.9 }] : []),
-    ...(tourVisible ? [{ url: `${appUrl}/tours`, lastModified: now, changeFrequency: "daily" as const, priority: 0.8 }] : []),
-    { url: `${appUrl}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${appUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${appUrl}/partner`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${appUrl}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${appUrl}/feedback`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    ...(hotelVisible ? [{ url: `${appUrl}/hotels`, lastModified: SITE_UPDATED, changeFrequency: "daily" as const, priority: 0.9 }] : []),
+    ...(tourVisible ? [{ url: `${appUrl}/tours`, lastModified: SITE_UPDATED, changeFrequency: "daily" as const, priority: 0.8 }] : []),
+    { url: `${appUrl}/blog`, lastModified: SITE_UPDATED, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${appUrl}/about`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${appUrl}/partner`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${appUrl}/contact`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${appUrl}/feedback`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.4 },
     // Code-authored, so nothing to gate them on: /security is the same four
     // sections on every deploy, and /sitemap is the human-readable index.
-    { url: `${appUrl}/security`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${appUrl}/sitemap`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${appUrl}/security`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${appUrl}/sitemap`, lastModified: SITE_UPDATED, changeFrequency: "monthly", priority: 0.3 },
   ];
 
   // ── Admin-authored page bodies (see BODY_PAGES) ──
@@ -203,7 +215,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const state = e.state;
       return {
         url: `${appUrl}${e.path}`,
-        lastModified: state.kind === "db" ? day(state.body.updated_at) : now,
+        lastModified:
+          state.kind === "db" ? day(state.body.updated_at) : SITE_UPDATED,
         changeFrequency: "monthly" as const,
         priority: e.priority,
       };
@@ -230,17 +243,86 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const cityPriceUrls: MetadataRoute.Sitemap = ownCardCities.map((c) => ({
     url: `${appUrl}/cabs/prices/${citySlug(c.name)}`,
-    lastModified: now,
+    lastModified: SITE_UPDATED,
     changeFrequency: "weekly" as const,
     priority: 0.7,
   }));
+
+  // One page per listed car. The master holds the car's SEO fields; the
+  // page itself is priced by the class card, so all cars are indexable even
+  // before a photo is uploaded.
+  const cabModelRows = cabVisible
+    ? await fetchJson<
+        { slug: string; category_name?: string | null }[]
+      >(`${API_BASE}/public/cab/models`)
+    : null;
+  const modelUrls: MetadataRoute.Sitemap = (cabModelRows ?? [])
+    .filter((m) => m.slug)
+    .map((m) => ({
+      url: `${appUrl}/cabs/cars/${m.slug}`,
+      lastModified: SITE_UPDATED,
+      changeFrequency: "weekly" as const,
+      priority: 0.72,
+    }));
+
+  // The fleet hub and one landing page per vehicle category the master prices.
+  // Category slugs are derived the same way the pages derive them, from the
+  // category names the models report — no second list to keep in sync.
+  const fleetCategorySlugs = new Set(
+    (cabModelRows ?? [])
+      .map((m) => m.category_name)
+      .filter((name): name is string => Boolean(name))
+      .map((name) => categorySlug(name))
+      .filter(Boolean),
+  );
+  // Active categories the card does not price still have a per-km landing
+  // page (the one the results page links to), so they belong here too.
+  const vehicleCategoryRows = cabVisible
+    ? await fetchJson<{ category_name?: string | null }[]>(
+        `${API_BASE}/public/cab/vehicle-categories`,
+      )
+    : null;
+  for (const c of vehicleCategoryRows ?? []) {
+    if (!c.category_name) continue;
+    const slug = categorySlug(c.category_name);
+    if (slug) fleetCategorySlugs.add(slug);
+  }
+  const fleetUrls: MetadataRoute.Sitemap = cabVisible
+    ? [
+        {
+          url: `${appUrl}/cabs/cars`,
+          lastModified: SITE_UPDATED,
+          changeFrequency: "weekly" as const,
+          priority: 0.78,
+        },
+        ...Array.from(fleetCategorySlugs).map((slug) => ({
+          url: `${appUrl}/cabs/cars/category/${slug}`,
+          lastModified: SITE_UPDATED,
+          changeFrequency: "weekly" as const,
+          priority: 0.75,
+        })),
+      ]
+    : [];
+
+  // Self-drive cars are a separate catalogue with their own page per car.
+  const selfDriveRows = cabVisible
+    ? await fetchJson<{ slug: string }[]>(`${API_BASE}/public/self-drive/cars`)
+    : null;
+  const selfDriveUrls: MetadataRoute.Sitemap = (selfDriveRows ?? [])
+    .filter((c) => c.slug)
+    .map((c) => ({
+      url: `${appUrl}/self-drive/cars/${c.slug}`,
+      lastModified: SITE_UPDATED,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    }));
 
   const tripUrls: MetadataRoute.Sitemap = (tripTypes ?? [])
     .map((t) => TRIP_SLUGS[t.code])
     .filter(Boolean)
     .map((slug) => ({
       url: `${appUrl}/cabs/${slug}`,
-      lastModified: now,
+      lastModified: SITE_UPDATED,
       changeFrequency: "weekly" as const,
       priority: 0.8,
     }));
@@ -261,13 +343,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
   const routeUrls: MetadataRoute.Sitemap = [
     ...(cabVisible
-      ? [{ url: `${appUrl}/cabs/routes`, lastModified: now, changeFrequency: "daily" as const, priority: 0.8 }]
+      ? [{ url: `${appUrl}/cabs/routes`, lastModified: SITE_UPDATED, changeFrequency: "daily" as const, priority: 0.8 }]
       : []),
     ...routeRows
       .filter((r) => r.slug)
       .map((r) => ({
         url: `${appUrl}/cabs/routes/${r.slug}`,
-        lastModified: now,
+        lastModified: SITE_UPDATED,
         changeFrequency: "weekly" as const,
         priority: 0.7,
       })),
@@ -293,7 +375,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: day(r.updated_at),
       changeFrequency: "weekly" as const,
       priority:
-        r.page_type === "CITY_HUB" ? 0.85 : r.page_type === "PLACE_CABS" ? 0.82 : 0.8,
+        r.page_type === "CITY_HUB"
+          ? 0.85
+          : r.page_type === "PLACE_CABS" || r.page_type === "CITY_CAR_RENTAL"
+            ? 0.82
+            : 0.8,
     }));
 
   // ── City hotel and tour pages that have no published editorial landing
@@ -317,7 +403,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
     .map((c) => ({
       url: `${appUrl}/hotels/in/${citySlug(c.name)}`,
-      lastModified: now,
+      lastModified: SITE_UPDATED,
       changeFrequency: "weekly" as const,
       priority: 0.75,
     }));
@@ -374,7 +460,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     )
     .map((d) => ({
       url: `${appUrl}/tours/in/${citySlug(d.name)}`,
-      lastModified: now,
+      lastModified: SITE_UPDATED,
       changeFrequency: "weekly" as const,
       priority: 0.75,
       images: cityTourImages.get(citySlug(d.name)) ?? [],
@@ -420,12 +506,44 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }));
 
+  // ── Destinations (migration 0119) ──
+  // The hub plus one URL per published place. Listing only pages the API
+  // actually serves keeps unpublished drafts out of the crawl index.
+  const destinationFeed = await fetchJson<{
+    items: Array<{ slug: string; cover_image_url?: string | null }>;
+  }>(`${API_BASE}/public/destinations`);
+  const destinationRows = destinationFeed?.items ?? [];
+  const destinationUrls: MetadataRoute.Sitemap =
+    destinationRows.length === 0
+      ? []
+      : [
+          {
+            url: `${appUrl}/destinations`,
+            lastModified: SITE_UPDATED,
+            changeFrequency: "weekly" as const,
+            priority: 0.85,
+          },
+          ...destinationRows
+            .filter((d) => d.slug)
+            .map((d) => ({
+              url: `${appUrl}/destinations/${d.slug}`,
+              lastModified: SITE_UPDATED,
+              changeFrequency: "weekly" as const,
+              priority: 0.8,
+              images: d.cover_image_url ? [d.cover_image_url] : [],
+            })),
+        ];
+
   return [
     ...staticUrls,
     ...bodyUrls,
     ...tripUrls,
     ...cityPriceUrls,
+    ...fleetUrls,
+    ...modelUrls,
+    ...selfDriveUrls,
     ...routeUrls,
+    ...destinationUrls,
     ...landingUrls,
     ...hotelCityUrls,
     ...tourCityUrls,

@@ -11,6 +11,11 @@ import { PAGE_BODIES } from "@/content/pageBodies";
 import publicCmsService, { type LiveCancellationPolicy } from "@/services/publicCms";
 import { pageMetadata, type SeoContent } from "@/services/seoService";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
+import {
+  getAvailability,
+  serviceVisible,
+  type AvailabilitySnapshot,
+} from "@/lib/availability";
 
 const META_FALLBACK: SeoContent = {
   title: "Refund & Cancellation Policy — WayTero",
@@ -26,7 +31,10 @@ export async function generateMetadata(): Promise<import("next").Metadata> {
 /** Every number here comes from the live ladder, so an admin moving a tier in
  *  Settings moves this answer with it. With no payload the numeric questions
  *  drop out and only the un-numbered ones are asked. */
-function refundFaqs(policy: LiveCancellationPolicy | null) {
+function refundFaqs(
+  policy: LiveCancellationPolicy | null,
+  av: AvailabilitySnapshot,
+) {
   const generic = [
     {
       question: "Where does a refund go?",
@@ -43,25 +51,37 @@ function refundFaqs(policy: LiveCancellationPolicy | null) {
       answer:
         "Yes. Open the booking in My Bookings and choose Cancel — the preview shows the cancellation charge and the refund before you confirm. Once you confirm, that is the amount that is processed.",
     },
-    {
-      question: "What about a hotel booking?",
-      answer:
-        "Each hotel sets its own cancellation ladder, so there is no platform-wide hotel table. The policy that applies to your stay is shown on the hotel page before you book and again in the refund preview before you cancel.",
-    },
+    ...(serviceVisible(av, "HOTEL")
+      ? [
+          {
+            question: "What about a hotel booking?",
+            answer:
+              "Each hotel sets its own cancellation ladder, so there is no platform-wide hotel table. The policy that applies to your stay is shown on the hotel page before you book and again in the refund preview before you cancel.",
+          },
+        ]
+      : []),
   ];
   if (!policy) return generic;
 
   const cab = policy.cab;
   const tour = policy.tour;
   return [
-    {
-      question: "How much do I get back if I cancel a cab?",
-      answer: `Cancelling ${cab.free_hours} or more hours before pickup costs you nothing — the full advance is refunded. Between ${cab.tier_1_hours} and ${cab.free_hours} hours you get ${cab.tier_1_percent}% back, between ${cab.tier_2_hours} and ${cab.tier_1_hours} hours ${cab.tier_2_percent}%, and less than ${cab.tier_2_hours} hours before pickup the advance is not refunded. After a driver has been assigned, ${cab.after_assignment_percent}% is refunded however close to pickup you cancel.`,
-    },
-    {
-      question: "How much do I get back if I cancel a tour package?",
-      answer: `${tour.tier_1_percent}% is refunded from ${tour.free_days} days out, ${tour.tier_2_percent}% between ${tour.tier_1_days} and ${tour.free_days} days, ${tour.tier_3_percent}% between ${tour.tier_2_days} and ${tour.tier_1_days} days, and ${tour.last_minute_percent}% inside ${tour.tier_2_days} days of the travel start date. Some packages carry their own policy instead — the package page says which ladder applies.`,
-    },
+    ...(serviceVisible(av, "CAB")
+      ? [
+          {
+            question: "How much do I get back if I cancel a cab?",
+            answer: `Cancelling ${cab.free_hours} or more hours before pickup costs you nothing — the full advance is refunded. Between ${cab.tier_1_hours} and ${cab.free_hours} hours you get ${cab.tier_1_percent}% back, between ${cab.tier_2_hours} and ${cab.tier_1_hours} hours ${cab.tier_2_percent}%, and less than ${cab.tier_2_hours} hours before pickup the advance is not refunded. After a driver has been assigned, ${cab.after_assignment_percent}% is refunded however close to pickup you cancel.`,
+          },
+        ]
+      : []),
+    ...(serviceVisible(av, "TOUR")
+      ? [
+          {
+            question: "How much do I get back if I cancel a tour package?",
+            answer: `${tour.tier_1_percent}% is refunded from ${tour.free_days} days out, ${tour.tier_2_percent}% between ${tour.tier_1_days} and ${tour.free_days} days, ${tour.tier_3_percent}% between ${tour.tier_2_days} and ${tour.tier_1_days} days, and ${tour.last_minute_percent}% inside ${tour.tier_2_days} days of the travel start date. Some packages carry their own policy instead — the package page says which ladder applies.`,
+          },
+        ]
+      : []),
     ...generic,
   ];
 }
@@ -85,12 +105,13 @@ const STEPS = [
 ];
 
 export default async function RefundPage() {
-  const [state, policy] = await Promise.all([
+  const [state, policy, av] = await Promise.all([
     getPageBody("refund"),
     publicCmsService.getCancellationPolicy(),
+    getAvailability(),
   ]);
   const page = resolvePage(state, PAGE_BODIES.refund);
-  const faqs = refundFaqs(policy);
+  const faqs = refundFaqs(policy, av);
 
   return (
     <>
@@ -187,8 +208,11 @@ export default async function RefundPage() {
           headline: "Book with the numbers already published",
           subtitle:
             "The ladder on this page is the ladder the cancellation engine applies — read it before you pay, not after.",
-          cta_text: "Browse hotels",
-          cta_link: "/hotels/results",
+          ...(serviceVisible(av, "CAB")
+            ? { cta_text: "Book a cab", cta_link: "/cabs" }
+            : serviceVisible(av, "HOTEL")
+              ? { cta_text: "Browse hotels", cta_link: "/hotels/results" }
+              : { cta_text: "Browse tour packages", cta_link: "/tours" }),
         }}
         bg="white"
         pad="tight"

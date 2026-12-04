@@ -31,6 +31,22 @@ export default function LandingBlockRenderer({
   block: LandingBlock;
   data: LandingBundle;
 }) {
+  // A city or place page knows where the cab starts, so fare rows and fleet
+  // cards can deep-link to the results page with that pickup, the city and the
+  // sample distance already set. State pages have neither and stay
+  // informational.
+  const bookingCityId =
+    data.scope.city_id ?? (data.scope.kind === "city" ? data.scope.id : null);
+  const booking = bookingCityId
+    ? {
+        cityId: bookingCityId,
+        pickup: data.scope.display_name,
+        lat: data.scope.latitude,
+        lng: data.scope.longitude,
+        distanceKm: data.meta.sample_distance_km,
+      }
+    : null;
+
   switch (block.type) {
     case "prose":
       return <LandingProse title={block.title} body={block.body} />;
@@ -44,7 +60,12 @@ export default function LandingBlockRenderer({
       return <LandingFaq faqs={data.faqs} />;
     case "fare_matrix":
       return (
-        <FareTable rows={data.cab_fares} title={block.title} gst={data.gst} />
+        <FareTable
+          rows={data.cab_fares}
+          title={block.title}
+          gst={data.gst}
+          booking={booking}
+        />
       );
     case "vehicle_grid":
       return (
@@ -52,6 +73,10 @@ export default function LandingBlockRenderer({
           vehicles={data.vehicles}
           title={block.title}
           ctaLink={data.cta.link}
+          booking={booking}
+          bookableIds={data.vehicles
+            .filter((v) => v.bookable !== false)
+            .map((v) => v.id)}
         />
       );
     case "hotel_grid":

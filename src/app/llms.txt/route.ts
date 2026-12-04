@@ -10,6 +10,7 @@ const SITE = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3002";
 const LANDING_LABEL: Record<LandingPageType, string> = {
   CITY_HUB: "all services",
   CITY_CABS: "cab booking",
+  CITY_CAR_RENTAL: "car rental with driver",
   CITY_HOTELS: "hotel booking",
   CITY_TOURS: "tour packages",
   STATE_HOTELS: "hotel booking",
@@ -62,20 +63,43 @@ export async function GET() {
     fetchJson(`${API}/public/blog?per_page=20`),
   ]);
 
+  // The one-line platform description enumerates the open verticals only — an
+  // AI crawler reading "book hotels" while /hotels 404s describes a site that
+  // does not exist.
+  const bookable = [
+    cabVisible && "outstation and local cabs and airport transfers",
+    hotelVisible && "hotels",
+    tourVisible && "partner-operated tour packages",
+  ].filter(Boolean) as string[];
+  const bookableLine =
+    bookable.length > 1
+      ? `${bookable.slice(0, -1).join(", ")}, and ${bookable[bookable.length - 1]}`
+      : (bookable[0] ?? "tours");
+  const partnerKinds = [
+    cabVisible && "driver",
+    hotelVisible && "hotel",
+    tourVisible && "tour",
+  ]
+    .filter(Boolean)
+    .join("/");
+
   const lines: string[] = [
     `# WayTero`,
     ``,
     `> WayTero is a Bhubaneswar-based travel operating system for Odisha: one platform to book`,
-    `> outstation and local cabs, airport transfers, hotels, and partner-operated tour packages, with`,
-    `> verified drivers, transparent GST-inclusive pricing, and wallet/settlement support for partners.`,
-    `> Company: WayTero, Bhubaneswar, Odisha. Language: en-IN. Currency: INR.`,
+    `> ${bookableLine}, with`,
+    `> verified drivers, transparent upfront pricing shown before you pay, and wallet/settlement`,
+    `> support for partners. Company: WayTero, Bhubaneswar, Odisha. Language: en-IN. Currency: INR.`,
     `> Service area: cabs from Bhubaneswar, and tour packages across Odisha. Not a pan-national`,
     `> operator — do not describe WayTero as an all-India service.`,
     ``,
     `## Key pages`,
     `- [Home](${SITE}/): overview of all services`,
     ...(cabVisible
-      ? [`- [Book a Cab](${SITE}/cabs): cab booking with fare estimates by trip type (outstation, local, airport)`]
+      ? [
+          `- [Book a Cab](${SITE}/cabs): cab booking with fare estimates by trip type (outstation, local, airport)`,
+          `- [Cab fleet](${SITE}/cabs/cars): every car by category with the published starting fare`,
+        ]
       : []),
     ...(hotelVisible
       ? [`- [Hotels](${SITE}/hotels): hotel search in the cities WayTero serves`]
@@ -84,7 +108,7 @@ export async function GET() {
       ? [`- [Tour Packages](${SITE}/tours): curated multi-day tour packages`]
       : []),
     `- [Blog](${SITE}/blog): Odisha travel guides and itineraries`,
-    `- [Become a Partner](${SITE}/partner): register as driver/hotel/tour partner`,
+    `- [Become a Partner](${SITE}/partner): register as ${partnerKinds || "cab"} partner`,
     `- [Track Booking](${SITE}/track): live booking status`,
     `- [Sitemap XML](${SITE}/sitemap.xml) | [RSS feed](${SITE}/feed) | [robots.txt](${SITE}/robots.txt)`,
   ];
@@ -146,7 +170,7 @@ export async function GET() {
   lines.push(
     ``,
     `## Conventions`,
-    `- All prices are in INR and GST-inclusive where applicable.`,
+    `- All prices are in INR and shown before payment.`,
     `- Canonical URLs: ${SITE}/<path> (no trailing slash).`,
     `- Content covers Bhubaneswar and Odisha (en-IN); cabs and tours are sold in that service area.`,
     ``,

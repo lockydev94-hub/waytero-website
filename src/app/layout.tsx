@@ -8,6 +8,12 @@ import { displayPhone } from "@/lib/supportPhone";
 import { getLandingRefs } from "@/lib/landingIndex";
 import { absoluteImage, appUrl } from "@/services/seoService";
 import { BRAND } from "@/lib/brand";
+import {
+  getAvailability,
+  hiddenServices,
+  mentionsHiddenService,
+  visibleServicesPhrase,
+} from "@/lib/availability";
 
 // Self-hosted at build time — no render-blocking request to fonts.gstatic.com,
 // which is a Core Web Vitals (LCP/CLS) cost Google measures.
@@ -48,6 +54,10 @@ const BASE_METADATA: Metadata = {
     "Odisha tour packages",
     "hotels in Bhubaneswar",
     "WayTero",
+    // The two-word spelling is what the Google Business Profile ("Way Tero
+    // Travels") and the YouTube channel use, and what people type. Read from
+    // the brand master so this list cannot drift from the JSON-LD aliases.
+    ...BRAND.aliases,
   ],
   authors: [{ name: "WayTero", url: appUrl() }],
   creator: "WayTero",
@@ -85,22 +95,70 @@ const BASE_METADATA: Metadata = {
       "max-snippet": -1,
     },
   },
+  // Search-engine ownership proof. Optional by design: the verification token
+  // comes from the Search Console / Bing Webmaster account, so it is set as an
+  // env var on the server rather than hardcoded — no token, no meta tag.
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+  process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+    ? {
+        verification: {
+          ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+            ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+            : {}),
+          ...(process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+            ? {
+                other: {
+                  "msvalidate.01":
+                    process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
+                },
+              }
+            : {}),
+        },
+      }
+    : {}),
 };
 
+// Google only shows a site icon when it is square and a multiple of 48 px
+// (48, 96, 144, 192, …). The bundled set covers the sizes Google, browsers and
+// Android ask for; `/favicon.ico` carries 16/32/48 for legacy browsers and
+// bookmarks. A 16px `shortcut` was the old value — too small for Google to
+// accept as the search-result icon.
 const STATIC_ICONS = {
-  icon: "/favicon.ico",
-  shortcut: "/favicon-16x16.png",
-  apple: "/apple-touch-icon.png",
+  icon: [
+    { url: "/favicon.ico", sizes: "48x48" },
+    { url: "/favicon-48x48.png", type: "image/png", sizes: "48x48" },
+    { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
+    { url: "/favicon-192x192.png", type: "image/png", sizes: "192x192" },
+    { url: "/favicon-480x480.png", type: "image/png", sizes: "480x480" },
+  ],
+  shortcut: "/favicon-32x32.png",
+  apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const profile = await publicCmsService.getPlatformProfile();
+  const [profile, av] = await Promise.all([
+    publicCmsService.getPlatformProfile(),
+    getAvailability(),
+  ]);
 
-  // Admin-uploaded favicon (Cloudinary URL) wins over the bundled .ico. The
-  // upload slot now crops to 96×96 because Google refuses to show a site icon
-  // below 48×48 (96 is a multiple of 48) — but an asset stored before that
-  // change is still 32×32, so no `sizes` is declared here: claiming a size the
-  // file does not have is worse than letting the browser read the file.
+  // The static fallbacks name all three verticals. With one switched off the
+  // default description and keywords have to follow the availability feed,
+  // or every page that does not set its own metadata advertises it.
+  const hidden = hiddenServices(av);
+  const description: string = hidden.length
+    ? `Book ${visibleServicesPhrase(av)} in Bhubaneswar with upfront fares and verified drivers. One platform for customers, partners and drivers.`
+    : (BASE_METADATA.description ?? "");
+  const keywords = hidden.length
+    ? ((BASE_METADATA.keywords as string[]) ?? []).filter(
+        (keyword) => !mentionsHiddenService(keyword, hidden),
+      )
+    : BASE_METADATA.keywords;
+
+  // Admin-uploaded favicon (Cloudinary URL) wins over the bundled set. The
+  // upload slot crops to 192×192 (a multiple of 48) so Google can use it, but
+  // assets stored before that change may still be smaller, so no `sizes` is
+  // declared here: claiming a size the file does not have is worse than
+  // letting the crawler read the file itself.
   const icons = profile.favicon_url
     ? {
         icon: profile.favicon_url,
@@ -118,15 +176,19 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...BASE_METADATA,
     title: { default: `WayTero — ${profile.tagline}`, template: "%s | WayTero" },
+    description,
+    keywords,
     icons,
     openGraph: {
       ...(BASE_METADATA.openGraph as object),
       title: `WayTero — ${profile.tagline}`,
+      description,
       images: ogImage,
     },
     twitter: {
       ...(BASE_METADATA.twitter as object),
       title: `WayTero — ${profile.tagline}`,
+      description,
       images: profile.og_image_url ? [profile.og_image_url] : BASE_METADATA.twitter?.images,
     },
   };
@@ -158,10 +220,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
  * Server component; both fetches are ISR-cached (5 min).
  */
 async function RootJsonLd() {
-  const [profile, refs] = await Promise.all([
+  const [profile, refs, av] = await Promise.all([
     publicCmsService.getPlatformProfile(),
     getLandingRefs(),
+    getAvailability(),
   ]);
+  const hidden = hiddenServices(av);
+  const organizationDescription = hidden.length
+    ? `Travel platform for ${visibleServicesPhrase(av)} in Bhubaneswar and Odisha.`
+    : "Travel platform for cab booking in Bhubaneswar, hotels and curated Odisha tour packages.";
   const rawPhone = displayPhone(profile.support_phone);
   const telephone = rawPhone.startsWith("+")
     ? rawPhone
@@ -185,6 +252,19 @@ async function RootJsonLd() {
     .filter((a) => !seen.has(a.name) && seen.add(a.name));
   const sameAs = Object.values(profile.social_links).filter(Boolean);
   const officeAddress = profile.office_address || BRAND.officeAddress;
+  // PostalAddress takes its parts separately. Google's Organization parser
+  // wants addressLocality/addressRegion/postalCode to place the business on a
+  // map; a single streetAddress string leaves it unplaced, which weakens the
+  // local-entity signal behind the brand query. Pincode is read off the end of
+  // the address the admin entered, and the city/state are only asserted when
+  // the address actually names the primary city.
+  const pincode = /(\d{6})\s*$/.exec(officeAddress)?.[1];
+  const streetAddress = pincode
+    ? officeAddress.replace(/\s*[-–—,]?\s*\d{6}\s*$/, "").trim()
+    : officeAddress;
+  const namesPrimaryCity = officeAddress
+    .toLowerCase()
+    .includes(BRAND.primaryCity.toLowerCase());
 
   return (
     <script
@@ -197,19 +277,32 @@ async function RootJsonLd() {
               "@type": ["Organization", "TravelAgency"],
               "@id": `${root}/#organization`,
               name: "WayTero",
-              alternateName: "WayTero Travel",
+              // One entity, every spelling. Google split "Way Tero" into two
+              // words and matched an unrelated song and a YouTube channel
+              // instead of this site, because nothing on the page said the two
+              // strings were the same business. `legalName` plus the alias set
+              // is how schema.org links them — do not drop it in a refactor.
+              alternateName: [...BRAND.aliases],
+              legalName: BRAND.legalName,
+              slogan: BRAND.tagline,
               url: root,
               ...(profile.logo_url
                 ? { logo: { "@type": "ImageObject", url: absoluteImage(profile.logo_url) } }
                 : {}),
               image: absoluteImage(profile.og_image_url),
-              description:
-                "Travel platform for cab booking in Bhubaneswar, hotels and curated Odisha tour packages.",
+              description: organizationDescription,
               telephone,
               email: profile.support_email || BRAND.email,
               address: {
                 "@type": "PostalAddress",
-                streetAddress: officeAddress,
+                streetAddress,
+                ...(namesPrimaryCity
+                  ? {
+                      addressLocality: BRAND.primaryCity,
+                      addressRegion: BRAND.primaryState,
+                    }
+                  : {}),
+                ...(pincode ? { postalCode: pincode } : {}),
                 addressCountry: "IN",
               },
               contactPoint: {
@@ -228,6 +321,7 @@ async function RootJsonLd() {
               "@id": `${root}/#website`,
               url: root,
               name: "WayTero",
+              alternateName: [...BRAND.aliases],
               publisher: { "@id": `${root}/#organization` },
               inLanguage: "en-IN",
               potentialAction: {

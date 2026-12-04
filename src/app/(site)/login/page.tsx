@@ -33,8 +33,13 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
-      <LoginContent />
-    </Suspense>
+    <>
+      {/* Noindex hand-off page, but still needs a heading for crawlers and
+          assistive tech: the modal is rendered client-side only. */}
+      <h1 className="sr-only">Sign in to WayTero</h1>
+      <Suspense fallback={null}>
+        <LoginContent />
+      </Suspense>
+    </>
   );
 }

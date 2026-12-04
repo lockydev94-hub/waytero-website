@@ -67,7 +67,7 @@ const DEFAULT: WhyUsItem[] = [
  * which is what gives the band its single-block shape.
  */
 export default function WhyUsSection({ variant, bg = "white" }: WhyUsSectionProps) {
-  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Why Choose WayTero?"));
+  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Why Choose WayTero for Cabs & Tours?"));
   const subtitle = pick<string>(
     variant,
     "subheadline",

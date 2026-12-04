@@ -15,6 +15,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MessageSquareText, Star, PhoneOutgoing } from "lucide-react";
 import Dialog from "@/components/capture/Dialog";
 import EnquiryModal from "@/components/capture/EnquiryModal";
@@ -40,6 +41,10 @@ const ON_DARK = "text-white";
 export default function CaptureRail() {
   const [enquiryOpen, setEnquiryOpen] = useState(false);
   const [callbackOpen, setCallbackOpen] = useState(false);
+  // On phones the bar sat on top of the first fare card in the results list.
+  // Booking results are a task screen, so the capture bar stays off them
+  // below 1024px; the desktop edge tabs are unaffected.
+  const onBookingResults = !!usePathname()?.startsWith("/cabs/results");
 
   return (
     <>
@@ -71,7 +76,9 @@ export default function CaptureRail() {
           the floats already taught users to expect furniture here. */}
       <nav
         aria-label="Quick actions"
-        className="fixed bottom-[4.5rem] left-3 z-40 flex gap-2 lg:hidden"
+        className={`fixed bottom-[4.5rem] left-3 z-40 gap-2 lg:hidden ${
+          onBookingResults ? "hidden" : "flex"
+        }`}
       >
         <button
           type="button"

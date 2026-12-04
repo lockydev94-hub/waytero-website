@@ -69,6 +69,7 @@ const POLICY: SitemapLink[] = [
 const LANDING_GROUP: Record<string, string> = {
   CITY_HUB: "Cities",
   CITY_CABS: "Cabs by city",
+  CITY_CAR_RENTAL: "Car rental by city",
   CITY_HOTELS: "Hotels by city",
   CITY_TOURS: "Tours by city",
   STATE_HOTELS: "Hotels by state",

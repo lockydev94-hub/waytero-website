@@ -54,15 +54,29 @@ const nextConfig: NextConfig = {
         destination: "/hotel-booking-in-:slug",
         permanent: true,
       },
+      // /destinations is a real, published family again (migration 0119):
+      // destination pages sit at /destinations/{slug}. The old redirect to
+      // /tour-packages-in-{slug} was retired with it — leaving it here would
+      // 301 every destination page before Next could render it.
+    ];
+  },
+
+  // ── Security headers
+  // http:// and www already 301 to https://waytero.com at the edge; HSTS is
+  // the browser-side half of that guarantee, so a first visit (or a typed
+  // http:// URL that never reaches the redirect) is upgraded automatically.
+  // No `preload` until the domain is submitted to the preload list — that
+  // submission is effectively irreversible.
+  async headers() {
+    return [
       {
-        source: "/destinations/:slug",
-        destination: "/tour-packages-in-:slug",
-        permanent: true,
-      },
-      {
-        source: "/destinations",
-        destination: "/tours",
-        permanent: true,
+        source: "/:path*",
+        headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+        ],
       },
     ];
   },

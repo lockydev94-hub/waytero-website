@@ -27,6 +27,7 @@ import HotelDateRangePicker from "@/components/forms/HotelDateRangePicker";
 import BookingAuthGate from "@/components/booking/BookingAuthGate";
 import ProfileCompletionModal from "@/components/auth/ProfileCompletionModal";
 import HotelBookingReviewModal from "@/components/booking/HotelBookingReviewModal";
+import { hotelPolicyLines } from "@/components/booking/TermsAcceptGate";
 import HotelBookingSuccessModal, {
   type HotelBookingSuccessData,
 } from "@/components/booking/HotelBookingSuccessModal";
@@ -38,6 +39,8 @@ import {
 } from "@/services/hotelService";
 import { useAuth } from "@/hooks/useAuth";
 import { hotelCityPath } from "@/lib/cityRoutes";
+import { useTaxConfig } from "@/lib/useTaxConfig";
+import { hotelTaxLine } from "@/lib/taxConfig";
 
 const INR = (n: number | string) =>
   `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -67,6 +70,7 @@ function HotelContent({
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams() ?? new URLSearchParams();
+  const taxConfig = useTaxConfig();
   const slug = typeof params?.slug === "string" ? params.slug : "";
 
   const auth = useAuth();
@@ -409,7 +413,7 @@ function HotelContent({
                       }`}
                     >
                       {img ? (
-                        <Image src={img} alt="" fill sizes="112px" className="absolute inset-0 h-full w-full object-cover" />
+                        <Image src={img} alt={`${hotel.hotel_name} photo ${i + 1}`} fill sizes="112px" className="absolute inset-0 h-full w-full object-cover" />
                       ) : (
                         <div className="h-full w-full bg-ink-8 flex items-center justify-center">
                           <Building2 className="h-5 w-5 text-ink-4" />
@@ -584,7 +588,7 @@ function HotelContent({
                   <ShieldCheck className="h-4 w-4 text-accent-400" /> Book with confidence
                 </div>
                 <ul className="text-xs text-white/80 space-y-1.5">
-                  <li>• Transparent pricing — GST shown at checkout</li>
+                  <li>• Transparent pricing — {hotelTaxLine(taxConfig)}</li>
                   <li>• Free cancellation up to the hotel's window</li>
                   <li>• Refunds credited straight to your wallet</li>
                 </ul>
@@ -649,6 +653,7 @@ function HotelContent({
         submitting={submitting}
         initialCoupon={offerCoupon || undefined}
         offerTitle={offerName || undefined}
+        terms={hotelPolicyLines(hotel.policy)}
         onConfirm={confirmBooking}
       />
       <HotelBookingSuccessModal

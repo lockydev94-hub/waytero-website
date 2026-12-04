@@ -52,7 +52,14 @@ export default function HeroMarquee({ variant }: { variant: Record<string, unkno
             {strip.map((item, i) => {
               const Icon = (item.icon && ICONS[item.icon]) || Layers;
               return (
-                <li key={`${item.label}-${i}`} className="flex shrink-0 items-center pr-8">
+                <li
+                  key={`${item.label}-${i}`}
+                  /* The second pass exists only so the -50% loop has no seam;
+                     hide it from assistive tech (and duplicate-content
+                     parsers) while keeping it on screen. */
+                  aria-hidden={i >= items.length ? true : undefined}
+                  className="flex shrink-0 items-center pr-8"
+                >
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary-500 via-primary-600 to-primary-800 text-white shadow-wt-sm">
                     <Icon className="h-[18px] w-[18px]" />
                   </span>

@@ -12,6 +12,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   MessageCircle, X, Send, Headset, User, Phone, Mail, Clock, Wifi, WifiOff,
@@ -243,6 +244,12 @@ export default function ChatWidget() {
     }
   };
 
+  // The invitation bubble is marketing furniture: on phones it covered the
+  // first fare card on the booking results page, so it stays desktop-only
+  // there. The small launcher itself remains on every page.
+  const pathname = usePathname();
+  const hideNudgeOnPhone = !!pathname?.startsWith("/cabs/results");
+
   const resetWidget = () => {
     setOpen(false);
     setView("welcome");
@@ -276,7 +283,9 @@ export default function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: reduced ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-[7.5rem] right-5 z-50 lg:bottom-6 lg:right-[5.5rem]"
+            className={`fixed bottom-[7.5rem] right-5 z-50 lg:bottom-6 lg:right-[5.5rem] ${
+              hideNudgeOnPhone ? "hidden lg:block" : ""
+            }`}
           >
             <div className="relative">
               <button

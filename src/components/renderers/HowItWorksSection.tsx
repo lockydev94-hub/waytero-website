@@ -62,7 +62,7 @@ const ICONS: Record<string, LucideIcon> = {
  * white grid.
  */
 export default function HowItWorksSection({ variant, bg = "muted" }: HowItWorksSectionProps) {
-  const title = pick<string>(variant, "headline", "How It Works");
+  const title = pick<string>(variant, "headline", "How to Book a Cab, Hotel or Tour");
   const subtitle = pick<string>(variant, "subheadline", "Book your cab or tour package in just a few simple steps.");
   const steps = pick<Step[]>(variant, "steps", []);
   if (steps.length === 0) return null;
@@ -77,7 +77,7 @@ export default function HowItWorksSection({ variant, bg = "muted" }: HowItWorksS
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <Image
           src="/assets/homepage/08-partner/wanderlust-how-it-works-landscape.webp"
-          alt=""
+          alt="Scenic Odisha highway landscape"
           fill
           sizes="100vw"
           className="scale-105 object-cover object-[42%_72%] opacity-30 blur-[2px]"

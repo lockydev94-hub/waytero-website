@@ -1,11 +1,20 @@
 import Link from "next/link";
 import { Car, Hotel, Map, MapPin, Compass } from "lucide-react";
 import { Container, PageHeader, Section, IconBox, Card, MotionGlow, ButtonLink, MotionStagger, MotionStaggerItem } from "@/components/ui";
+import { getAvailability, hiddenServices, isHiddenHref } from "@/lib/availability";
 
 // The root layout appends "| WayTero", so this title must not repeat the brand.
 export const metadata = { title: "Page Not Found", description: "The page you were looking for doesn't exist." };
 
-export default function NotFound() {
+export default async function NotFound() {
+  // A 404 that offers a link to another 404 is worse than no link.
+  const hidden = hiddenServices(await getAvailability());
+  const shortcuts = [
+    { icon: Car, label: "Cabs", href: "/cabs", tone: "primary" as const },
+    { icon: Hotel, label: "Hotels", href: "/hotels", tone: "accent" as const },
+    { icon: Map, label: "Tours", href: "/tours", tone: "success" as const },
+    { icon: MapPin, label: "Track", href: "/track", tone: "info" as const },
+  ].filter((shortcut) => !isHiddenHref(shortcut.href, hidden));
   return (
     <Section bg="white" pad="lg" className="relative min-h-[calc(100vh-200px)] bg-gradient-to-br from-primary-50/60 via-white to-accent-50/40 flex items-center overflow-hidden">
       <div aria-hidden className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-primary-500/15 blur-3xl" />
@@ -22,12 +31,7 @@ export default function NotFound() {
           </h1>
           <p className="mt-3 text-ink-3 max-w-md mx-auto">The page you&apos;re looking for doesn&apos;t exist or has moved. Try one of these instead:</p>
           <MotionStagger className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { icon: Car, label: "Cabs", href: "/cabs", tone: "primary" as const },
-              { icon: Hotel, label: "Hotels", href: "/hotels", tone: "accent" as const },
-              { icon: Map, label: "Tours", href: "/tours", tone: "success" as const },
-              { icon: MapPin, label: "Track", href: "/track", tone: "info" as const },
-            ].map((s) => {
+            {shortcuts.map((s) => {
               const Icon = s.icon;
               return (
                 <MotionStaggerItem key={s.href}>

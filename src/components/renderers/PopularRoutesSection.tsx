@@ -4,13 +4,14 @@ import { Container, Section, SectionHeader, MotionGlow } from "@/components/ui";
 import { MotionStagger, MotionStaggerItem } from "@/components/ui";
 import { pick, type BandTone } from "@/types/cms";
 import { API_BASE } from "@/lib/apiBase";
+import { fetchRouteStartingFares, formatStartingFare } from "@/lib/routeFares";
 
 /* ============================================================
    WayTero — homepage "Popular Routes" band
 
-   Data source: GET /public/routes (migration 0079). The list carries
-   endpoints and a distance only — no price is fetched here, so the band
-   stays one cheap query and each route page quotes live fares instead.
+   Data source: GET /public/routes (migration 0079) for the corridors, then
+   GET /public/routes/fares for their starting fares in one batch call — the
+   same rate card the route page and checkout quote from.
    ============================================================ */
 
 interface RouteItem {
@@ -27,7 +28,10 @@ interface RoutesPage {
   total: number;
 }
 
-const LIMIT = 12;
+// Render the whole route set on the page: every route URL is a crawl path to
+// its landing page, and the old 12-of-28 cut hid half the network behind an
+// interaction. 60 is a safety cap, not a display preference.
+const LIMIT = 60;
 
 export default async function PopularRoutesSection({
   variant,
@@ -46,7 +50,7 @@ export default async function PopularRoutesSection({
   wide?: boolean;
 }) {
   const eyebrow = pick<string>(variant, "variant_tag", "Where people travel");
-  const title = pick<string>(variant, "headline", "Popular Routes");
+  const title = pick<string>(variant, "headline", "Popular Intercity Cab Routes from Bhubaneswar");
   const subtitle = pick<string>(
     variant,
     "subheadline",
@@ -67,6 +71,11 @@ export default async function PopularRoutesSection({
   } catch {
     routes = [];
   }
+
+  // Starting fares for exactly the cards below, in one batch call. A route
+  // with no bookable vehicle is absent from the map, and the card then shows
+  // distance only — never a placeholder price.
+  const fareBySlug = await fetchRouteStartingFares(routes.map((r) => r.slug));
 
   // No routes authored yet → omit the band (owner rule: nothing the
   // database can't back up).
@@ -117,6 +126,14 @@ export default async function PopularRoutesSection({
                     <span className="mt-0.5 block text-[11px] text-ink-4">
                       {Number(r.distance_km).toFixed(0)} km
                       {r.distance_source === "HAVERSINE" ? " · estimated" : ""}
+                      {fareBySlug.has(r.slug) && (
+                        <>
+                          {" · "}
+                          <span className="font-bold text-primary-700">
+                            {formatStartingFare(fareBySlug.get(r.slug)!)}
+                          </span>
+                        </>
+                      )}
                     </span>
                   </span>
                 </Link>

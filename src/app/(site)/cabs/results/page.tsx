@@ -24,5 +24,15 @@ export const metadata: Metadata = {
 export default async function CabResultsRoute() {
   const av = await getAvailability();
   if (!serviceVisible(av, "CAB")) notFound();
-  return <CabResultsPage />;
+  return (
+    <>
+      {/* The page's visible heading lives inside a client component behind a
+          Suspense boundary, so the server HTML has no <h1> at all and crawlers
+          that do not render JS report the page without one. This static
+          heading is the page's real subject; the hydrated view refines it
+          with the selected trip type. */}
+      <h1 className="sr-only">Cab search results and upfront fares</h1>
+      <CabResultsPage />
+    </>
+  );
 }

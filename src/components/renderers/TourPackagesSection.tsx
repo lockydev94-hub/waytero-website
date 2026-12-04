@@ -33,7 +33,7 @@ interface TourPackagesSectionProps {
  * Doc Ref: public_tour_api.py (packages), BRD Part 4 §57-92
  */
 export default async function TourPackagesSection({ variant, bg = "muted" }: TourPackagesSectionProps) {
-  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Popular Tour Packages"));
+  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Odisha Tour Packages & Holiday Itineraries"));
   const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Explore top destinations with our best-selling tour packages."));
   const viewAll = pick<string>(variant, "cta_text", "View All Packages");
   const viewAllHref = pick<string>(variant, "cta_link", "/tours");

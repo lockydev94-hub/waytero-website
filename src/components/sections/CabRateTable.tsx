@@ -7,6 +7,7 @@ import {
   type CabPricePackage,
 } from "@/lib/cabPrices";
 import { citySlug } from "@/lib/citySlug";
+import { categorySlug } from "@/lib/cabFleet";
 
 /* ============================================================
    CabRateTable — category-wise card prices, one rental product.
@@ -38,6 +39,7 @@ export default function CabRateTable({
   classes,
   rentalType,
   cityName,
+  bookHref,
 }: {
   classes: CabPriceClass[];
   rentalType: string;
@@ -45,13 +47,43 @@ export default function CabRateTable({
   /** Kept in the contract for callers that label the product; links now go
    *  to the city's canonical price page rather than a query-string search. */
   tripType: string;
+  /** A route page builds a results link per class (route + category), so the
+   *  table books the row the customer clicked instead of the whole fleet.
+   *  Callers without a route keep the city price list link. */
+  bookHref?: (cls: CabPriceClass) => string;
 }) {
-  const rows = classes
-    .map((cls) => ({
+  // One row per actual car. A class without models keeps its old class row,
+  // so a new rate class is never hidden just because nobody has split it yet.
+  const rows = classes.flatMap((cls) => {
+    const packages = cls.packages.filter((p) => p.rental_type === rentalType);
+    if (packages.length === 0) return [];
+    const catHref = `/cabs/cars/category/${categorySlug(cls.category_name)}`;
+    if (!cls.models?.length) {
+      return [{
+        cls,
+        packages,
+        key: cls.vehicle_class,
+        name: cls.vehicle_label,
+        subtitle: cls.vehicle_models,
+        seats: cls.seating_capacity,
+        image: cls.image_url,
+        // No separate car records yet: the class row is its own category page.
+        href: catHref,
+        catHref,
+      }];
+    }
+    return cls.models.map((model) => ({
       cls,
-      packages: cls.packages.filter((p) => p.rental_type === rentalType),
-    }))
-    .filter((r) => r.packages.length > 0);
+      packages,
+      key: `${cls.vehicle_class}-${model.id}`,
+      name: model.name,
+      subtitle: cls.vehicle_label,
+      seats: model.seating_capacity ?? cls.seating_capacity,
+      image: model.image_url ?? cls.image_url,
+      href: `/cabs/cars/${model.slug}`,
+      catHref,
+    }));
+  });
 
   if (rows.length === 0) return null;
 
@@ -70,31 +102,58 @@ export default function CabRateTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ cls, packages }) => {
+          {rows.map(({ cls, packages, key, name, subtitle, seats, image, href, catHref }) => {
             const std = standardPackage(packages);
             const others = packages.filter((p) => p !== std);
             return (
               <tr
-                key={`${rentalType}-${cls.vehicle_class}`}
+                key={`${rentalType}-${key}`}
                 className="border-b border-ink-8 align-top last:border-0"
               >
                 <td className="px-4 py-4">
-                  <div className="text-sm font-bold text-ink">
-                    {cls.vehicle_label}
+                  <div className="flex items-start gap-2.5">
+                    {image && (
+                      <img
+                        src={image}
+                        alt={name}
+                        loading="lazy"
+                        className="mt-0.5 h-9 w-12 shrink-0 rounded-md object-cover"
+                      />
+                    )}
+                    <div>
+                      {href ? (
+                        <Link
+                          href={href}
+                          className="text-sm font-bold text-ink hover:text-primary-600"
+                        >
+                          {name}
+                        </Link>
+                      ) : (
+                        <div className="text-sm font-bold text-ink">{name}</div>
+                      )}
+                      {subtitle &&
+                        (catHref ? (
+                          <Link
+                            href={catHref}
+                            className="mt-0.5 block max-w-[240px] text-[11px] leading-snug text-ink-4 hover:text-primary-600 hover:underline"
+                          >
+                            {subtitle}
+                          </Link>
+                        ) : (
+                          <div className="mt-0.5 max-w-[240px] text-[11px] leading-snug text-ink-4">
+                            {subtitle}
+                          </div>
+                        ))}
+                      {cls.rate_source === "PLATFORM" && (
+                        <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-ink-4">
+                          Standard card
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  {cls.vehicle_models && (
-                    <div className="mt-0.5 max-w-[240px] text-[11px] leading-snug text-ink-4">
-                      {cls.vehicle_models}
-                    </div>
-                  )}
-                  {cls.rate_source === "PLATFORM" && (
-                    <div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-ink-4">
-                      Standard card
-                    </div>
-                  )}
                 </td>
                 <td className="px-4 py-4 text-sm text-ink-2">
-                  {cls.seating_capacity ?? "—"}
+                  {seats ?? "—"}
                 </td>
                 <td className="px-4 py-4 text-sm text-ink-2">
                   <span className="inline-flex items-center gap-1">
@@ -140,13 +199,15 @@ export default function CabRateTable({
                 <td className="px-4 py-4">
                   <Link
                     href={
-                      cityName
-                        ? `/cabs/prices/${citySlug(cityName)}#${rentalType === "OUTSTATION" ? "outstation" : rentalType === "DAILY" ? "daily" : "local"}`
-                        : "/cabs/prices"
+                      bookHref
+                        ? bookHref(cls)
+                        : cityName
+                          ? `/cabs/prices/${citySlug(cityName)}#${rentalType === "OUTSTATION" ? "outstation" : rentalType === "DAILY" ? "daily" : "local"}`
+                          : "/cabs/prices"
                     }
                     className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-ink px-3 py-2 text-[11px] font-bold text-white transition-colors hover:bg-ink-2"
                   >
-                    View fares <ArrowRight className="h-3 w-3" />
+                    {bookHref ? "Book" : "View fares"} <ArrowRight className="h-3 w-3" />
                   </Link>
                 </td>
               </tr>

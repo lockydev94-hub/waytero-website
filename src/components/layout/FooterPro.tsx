@@ -2,13 +2,17 @@ import Link from "next/link";
 import Image from "next/image";
 import {
   Facebook, Twitter, Instagram, Linkedin, Youtube,
-  Smartphone, Globe, ShieldCheck, Phone,
+  Smartphone, Globe, ShieldCheck, Phone, MapPin,
 } from "lucide-react";
 import { Container, MotionGlow } from "@/components/ui";
 import type { SiteFooterData } from "@/types/cms";
 import { displayPhone, telHref } from "@/lib/supportPhone";
 import { BRAND, BRAND_SOCIALS } from "@/lib/brand";
-import { isHiddenHref, type ServiceKey } from "@/lib/availability";
+import {
+  isHiddenHref,
+  stripHiddenServiceCopy,
+  type ServiceKey,
+} from "@/lib/availability";
 
 // ── Fallback data ──────────────────────────────────────────────
 const DEFAULT_COLUMNS = [
@@ -18,6 +22,7 @@ const DEFAULT_COLUMNS = [
       { label: "Book a Cab",    href: "/cabs" },
       { label: "Find Hotels",   href: "/hotels" },
       { label: "Tour Packages", href: "/tours" },
+      { label: "Destinations",  href: "/destinations" },
       { label: "Track Booking", href: "/track" },
       { label: "Travel Wallet", href: "/wallet" },
     ],
@@ -80,7 +85,10 @@ interface Props {
 
 export default function Footer({ cmsData, hiddenServices = [], places = [] }: Props) {
   const logoUrl     = cmsData?.logo_url      ?? null;
-  const description = cmsData?.description   ?? DEFAULT_DESCRIPTION;
+  const description = stripHiddenServiceCopy(
+    cmsData?.description ?? DEFAULT_DESCRIPTION,
+    hiddenServices,
+  );
   const copyright   = cmsData?.copyright_text ?? DEFAULT_COPYRIGHT;
   const appLinks = [
     { label: "App Store", sub: "Download on", href: cmsData?.app_store_links?.ios?.trim() },
@@ -172,8 +180,18 @@ export default function Footer({ cmsData, hiddenServices = [], places = [] }: Pr
               )}
             </Link>
 
-            <p className="text-sm leading-relaxed mb-6 max-w-[260px]" style={{ color: "rgba(255,255,255,0.45)" }}>
+            <p className="text-sm leading-relaxed mb-2 max-w-[260px]" style={{ color: "rgba(255,255,255,0.45)" }}>
               {description}
+            </p>
+
+            {/* Name variants, in body text on every page. This is the one line
+                that tells Google "Way Tero" / "Way Tero Travels" (the Google
+                Business Profile and YouTube spelling) and "WayTero" are the
+                same business. Keep it visible — it does nothing inside a
+                meta tag. */}
+            <p className="text-[11px] leading-relaxed mb-6 max-w-[260px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+              Also written <span className="text-white/50">Way Tero</span> and{" "}
+              <span className="text-white/50">Way Tero Travels</span>.
             </p>
 
             {appLinks.length > 0 && (
@@ -315,7 +333,12 @@ export default function Footer({ cmsData, hiddenServices = [], places = [] }: Pr
           <ShieldCheck className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "#10B981" }} />
           <span>{copyright}</span>
           <span className="hidden sm:inline text-white/15">·</span>
-          <span className="hidden sm:inline">Built in Bhubaneswar, Odisha</span>
+          {/* Semantic NAP — the same registered address the root JSON-LD
+              publishes, so the footer and structured data cannot drift. */}
+          <address className="inline-flex items-center gap-1.5 not-italic">
+            <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
+            <span>{BRAND.officeAddress}</span>
+          </address>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: "rgba(255,255,255,0.3)" }}>
           <a

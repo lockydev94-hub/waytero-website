@@ -6,9 +6,10 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   Menu, X, Phone, ChevronDown,
-  Car, Building2, Compass, Navigation, IndianRupee,
+  Car, Building2, Compass, Navigation, IndianRupee, KeyRound,
   Info, Handshake, MessageCircle, UserCircle2, Users, Newspaper,
   LayoutDashboard, LogOut, ChevronUp, Wallet as WalletIcon, LifeBuoy, Bell, ShieldCheck,
+  MapPin,
 } from "lucide-react";
 import { Container } from "@/components/ui";
 import { useAuth } from "@/hooks/useAuth";
@@ -23,9 +24,11 @@ import { isHiddenHref, type ServiceKey } from "@/lib/availability";
 // ── Nav icon map ───────────────────────────────────────────────
 const NAV_ICONS: Record<string, React.ReactNode> = {
   "/cabs":   <Car        className="h-[15px] w-[15px]" />,
+  "/self-drive": <KeyRound className="h-[15px] w-[15px]" />,
   "/cabs/prices": <IndianRupee className="h-[15px] w-[15px]" />,
   "/hotels": <Building2  className="h-[15px] w-[15px]" />,
   "/tours":  <Compass    className="h-[15px] w-[15px]" />,
+  "/destinations": <MapPin className="h-[15px] w-[15px]" />,
   "/track":  <Navigation className="h-[15px] w-[15px]" />,
 };
 
@@ -37,12 +40,15 @@ const SECONDARY_ICONS: Record<string, React.ReactNode> = {
 };
 
 const CAB_PRICES_LINK = { label: "Cab Prices", href: "/cabs/prices" };
+const SELF_DRIVE_LINK = { label: "Self Drive", href: "/self-drive" };
 
 const DEFAULT_NAV = [
   { label: "Cabs",   href: "/cabs" },
+  SELF_DRIVE_LINK,
   CAB_PRICES_LINK,
   { label: "Hotels", href: "/hotels" },
   { label: "Tours",  href: "/tours" },
+  { label: "Destinations", href: "/destinations" },
   { label: "Track",  href: "/track" },
 ];
 
@@ -189,14 +195,15 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
   // place in the menu even when the admin's nav links replace the defaults —
   // added right after Cabs, where a fare list belongs.
   const baseNav = rawCmsNav.length > 0 ? rawCmsNav : DEFAULT_NAV;
-  const withPrices = baseNav.some((n) => n.href === CAB_PRICES_LINK.href)
-    ? baseNav
-    : (() => {
-        const i = baseNav.findIndex((n) => n.href === "/cabs");
-        return i >= 0
-          ? [...baseNav.slice(0, i + 1), CAB_PRICES_LINK, ...baseNav.slice(i + 1)]
-          : [...baseNav, CAB_PRICES_LINK];
-      })();
+  const injectAfterCabs = (nav: Array<{ label: string; href: string }>, link: { label: string; href: string }) => {
+    if (nav.some((n) => n.href === link.href)) return nav;
+    const i = nav.findIndex((n) => n.href === "/cabs");
+    return i >= 0
+      ? [...nav.slice(0, i + 1), link, ...nav.slice(i + 1)]
+      : [...nav, link];
+  };
+  const withSelfDrive = injectAfterCabs(baseNav, SELF_DRIVE_LINK);
+  const withPrices = injectAfterCabs(withSelfDrive, CAB_PRICES_LINK);
   const navLinks  = withPrices.filter((n) => !isHiddenHref(n.href, hiddenServices));
   const mobileLinks = [
     ...navLinks,
@@ -362,7 +369,7 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
           style={{ width: scrolled ? "100%" : "0%", opacity: scrolled ? 1 : 0 }}
         />
 
-        <Container size="xl" className="flex items-center justify-between h-16 lg:h-[68px] gap-4">
+        <Container size="xl" className="flex items-center justify-between h-16 lg:h-[68px] gap-2 xl:gap-4">
 
           {/* ── Logo + (below 1024px) the call chip, right of it ─────────── */}
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -388,7 +395,7 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
                   width={160}
                   height={44}
                   /* h-11 = 44px — larger than before (was h-9 = 36px) */
-                  className="h-14 w-auto object-contain relative z-10"
+                  className="h-12 xl:h-14 w-auto object-contain relative z-10"
                   style={{ borderRadius: "10px" }}
                   priority
                 />
@@ -425,7 +432,12 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
           </div>
 
           {/* ── Desktop nav — glass pill wraps ONLY the nav links ─────────── */}
-          <nav className={`hidden lg:flex items-center gap-0.5 flex-1 justify-center ${navPillBg}`}>
+          {/* Between 1024px and 1280px the logo, six nav items and the two
+              right-hand buttons do not all fit at full size — the labels used
+              to wrap onto two lines and the pill ran into the CTA block.
+              lg is therefore the compact step (smaller type, tighter padding,
+              no icons) and xl restores the full treatment. */}
+          <nav className={`hidden lg:flex min-w-0 items-center gap-0.5 lg:gap-1 xl:gap-1.5 flex-1 justify-center ${navPillBg}`}>
             {navLinks.map((n, i) => {
               const icon   = NAV_ICONS[n.href] ?? null;
               const active = isActive(n.href);
@@ -435,8 +447,9 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
                   href={n.href}
                   style={navTextShadow}
                   className={`
-                    group relative flex items-center gap-1.5 px-4 py-2 rounded-xl
-                    text-[16px] font-semibold tracking-tight
+                    group relative flex items-center gap-1.5 whitespace-nowrap
+                    px-2.5 xl:px-4 py-2 rounded-xl
+                    text-[14px] xl:text-[15.5px] font-semibold tracking-tight
                     transition-all duration-200
                     ${active
                       ? `${navTextActive} font-bold`
@@ -457,7 +470,7 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
                   )}
                   {/* Icon */}
                   {icon && (
-                    <span className={`relative z-10 transition-colors duration-200 ${
+                    <span className={`relative z-10 hidden xl:inline-flex transition-colors duration-200 ${
                       active
                         ? overHeroUnscrolled ? "text-accent-400" : "text-primary-500"
                         : overHeroUnscrolled
@@ -485,8 +498,9 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
                 onClick={() => setMoreOpen((v) => !v)}
                 style={navTextShadow}
                 className={`
-                  group relative flex items-center gap-1 px-4 py-2 rounded-xl
-                  text-[16px] font-semibold tracking-tight
+                  group relative flex items-center whitespace-nowrap gap-1
+                  px-2.5 xl:px-4 py-2 rounded-xl
+                  text-[14px] xl:text-[15.5px] font-semibold tracking-tight
                   transition-all duration-200 ${overHeroUnscrolled ? "" : moreTextColor}
                 `}
               >
@@ -534,7 +548,8 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
                 type="button"
                 onClick={openAuthModal}
                 className={`
-                  inline-flex items-center gap-1.5 px-4 h-10 text-[13.5px] font-semibold rounded-xl
+                  inline-flex items-center gap-1.5 px-3 xl:px-4 h-10
+                  text-[12.5px] xl:text-[13.5px] font-semibold whitespace-nowrap rounded-xl
                   border transition-all duration-200 cursor-pointer
                   ${loginColor}
                 `}
@@ -694,7 +709,7 @@ export default function Header({ cmsData, heroHasMedia = false, hiddenServices =
             {/* Orange partner CTA */}
             <Link
               href={PARTNER_CTA.href}
-              className="group relative overflow-hidden inline-flex items-center gap-1.5 px-5 h-10 text-[13.5px] font-bold text-white rounded-xl transition-all duration-300 hover:-translate-y-0.5"
+              className="group relative overflow-hidden inline-flex items-center gap-1.5 px-3 xl:px-5 h-10 text-[12.5px] xl:text-[13.5px] font-bold whitespace-nowrap text-white rounded-xl transition-all duration-300 hover:-translate-y-0.5"
               style={{
                 background: "linear-gradient(135deg, #F05A22 0%, #E04A12 100%)",
                 boxShadow: "0 4px 14px rgba(240,90,34,0.40)",

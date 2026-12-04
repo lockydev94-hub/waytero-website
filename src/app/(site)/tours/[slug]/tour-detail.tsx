@@ -31,6 +31,7 @@ import TourBookingSuccessModal from "@/components/booking/TourBookingSuccessModa
 import ProfileCompletionModal from "@/components/auth/ProfileCompletionModal";
 import { useAuth } from "@/hooks/useAuth";
 import TourCard from "@/components/tours/TourCard";
+import DestinationChips from "@/components/tours/DestinationChips";
 import { MotionStagger, MotionStaggerItem, MotionFadeIn, IconBox } from "@/components/ui";
 
 const INR = (n: number) => `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -95,6 +96,14 @@ export default function TourDetailPage({
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
+
+  // T&C is stored one condition per line by the admin editor. Each line is a
+  // point on this page, so a pasted leading "- " or "1." is dropped rather
+  // than printed twice. A package saved as one block still reads as prose.
+  const termsLines = (tour?.terms_and_conditions ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, "").trim())
+    .filter(Boolean);
 
   // Load tour — the server-fetched payload (SSR) short-circuits the client
   // fetch so the package name/description are in the initial HTML.
@@ -273,7 +282,11 @@ export default function TourDetailPage({
               <h1 className="mt-4 text-4xl sm:text-6xl font-black tracking-tight">{tour.package_name}</h1>
               <p className="mt-4 max-w-2xl text-lg text-white/75">{tour.short_description || tour.description}</p>
               <div className="mt-6 flex flex-wrap gap-3 text-sm text-white/80">
-                <span className="inline-flex items-center gap-2"><MapPin className="h-4 w-4 text-accent-300" />{tour.destination}</span>
+                <DestinationChips
+                  destinations={tour.destinations}
+                  fallback={tour.destination}
+                  tone="dark"
+                />
                 <span className="inline-flex items-center gap-2"><Clock3 className="h-4 w-4 text-accent-300" />{tour.duration_days} days / {tour.duration_nights} nights</span>
                 <span className="inline-flex items-center gap-2"><Users className="h-4 w-4 text-accent-300" />{tour.minimum_persons}–{tour.maximum_persons || "∞"} travellers</span>
                 {tour.partner_name && <span className="inline-flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-accent-300" />{tour.partner_name}</span>}
@@ -431,8 +444,27 @@ export default function TourDetailPage({
                 <ChevronRight className={`h-5 w-5 text-ink-3 transition-transform ${showTerms ? "rotate-90" : ""}`} />
               </button>
               {showTerms && (
-                <div className="px-6 pb-6 text-sm leading-7 text-ink-2 whitespace-pre-line border-t border-ink-7 pt-4">
-                  {tour.terms_and_conditions}
+                <div className="px-6 pb-6 border-t border-ink-7 pt-4">
+                  {termsLines.length > 1 ? (
+                    <ul className="space-y-2.5">
+                      {termsLines.map((line, index) => (
+                        <li
+                          key={`${index}-${line.slice(0, 24)}`}
+                          className="flex gap-2.5 text-sm leading-7 text-ink-2"
+                        >
+                          <span
+                            aria-hidden
+                            className="mt-[11px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-primary-500"
+                          />
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm leading-7 text-ink-2 whitespace-pre-line">
+                      {tour.terms_and_conditions}
+                    </p>
+                  )}
                 </div>
               )}
             </section>
@@ -683,6 +715,7 @@ export default function TourDetailPage({
         submitting={booking}
         initialCoupon={offerCoupon || undefined}
         offerTitle={offerName || undefined}
+        terms={tour.terms_and_conditions}
         onConfirm={confirmBooking}
       />
 

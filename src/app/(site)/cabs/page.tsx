@@ -10,6 +10,7 @@ import LandingStatsStrip from "@/components/landing/LandingStatsStrip";
 import LandingSteps from "@/components/landing/LandingSteps";
 import PageFaq, { type FaqItem } from "@/components/sections/PageFaq";
 import CabSearchForm from "@/components/sections/CabSearchForm";
+import type { PublicCity } from "@/services/cabService";
 import CabVehicleFares from "@/components/sections/CabVehicleFares";
 import CabHotelPickups from "@/components/sections/CabHotelPickups";
 import JsonLd, {
@@ -20,6 +21,8 @@ import JsonLd, {
 } from "@/components/sections/JsonLd";
 import { API_BASE } from "@/lib/apiBase";
 import { fetchCabCities, pickCabCity } from "@/lib/cabCity";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
+import { visibleFaqs } from "@/lib/taxConfig";
 import type { LandingStat } from "@/lib/landingIndex";
 
 // ── Page-level SEO (SSR) — DB-driven with static fallback ────────────────
@@ -93,10 +96,19 @@ export default async function CabsPage() {
   // One round of fetches for every data-driven band below. Each is
   // revalidated for 5 minutes and yields null when the backend is
   // unreachable, so a stopped API hides bands instead of failing the page.
-  const [counts, cities, vehicleCategories] = await Promise.all([
+  const [counts, cities, vehicleCategories, tripTypes, tax] = await Promise.all([
     publicCmsService.getHomepageBandCounts(),
     fetchCabCities(),
     fetchCount<{ id: number }>(`${API_BASE}/public/cab/vehicle-categories`),
+    // Server-seeded so the booking card's first paint has the city and the
+    // trip-type pills instead of "Select city" / "Loading trip types…".
+    fetchCount<{
+      code: string;
+      display_name: string;
+      description: string;
+      icon: string;
+        }> (`${API_BASE}/public/cab/trip-types`),
+    fetchTaxConfig(),
   ]);
   // The city the fare and hotel bands speak about — same rule for both, so
   // the page never quotes one city and lists stays from another.
@@ -112,6 +124,9 @@ export default async function CabsPage() {
   if (routesCount > 0) stats.push({ value: routesCount, label: "routes with set fares" });
   if (vehicleTypes > 0) stats.push({ value: vehicleTypes, label: "cab types to pick from" });
   if (hotelsCount > 0) stats.push({ value: hotelsCount, label: "partner hotels bookable" });
+
+  // Tax FAQs only exist while the platform actually charges tax.
+  const faqs = visibleFaqs(CAB_FAQS, tax);
 
   return (
     <>
@@ -140,7 +155,7 @@ export default async function CabsPage() {
           { name: "Cabs", path: "/cabs" },
         ])}
       />
-      <JsonLd data={faqPageSchema(CAB_FAQS)} />
+      <JsonLd data={faqPageSchema(faqs)} />
 
       <Section bg="white" pad="home">
         <Container size="wide">
@@ -165,7 +180,13 @@ export default async function CabsPage() {
                 you can check any time.
               </p>
               <div className="mt-5">
-                <CabSearchForm variant="page" />
+                <CabSearchForm
+                  variant="page"
+                  /* CabCityRow and PublicCity describe the same API row; the
+                     only difference is a nullable city_code. */
+                  initialCities={cities as unknown as PublicCity[]}
+                  initialTripTypes={tripTypes ?? []}
+                />
               </div>
             </div>
 
@@ -265,7 +286,7 @@ export default async function CabsPage() {
       <CabHotelPickups city={city} />
 
       <PageFaq
-        faqs={CAB_FAQS}
+        faqs={faqs}
         eyebrow="Before you book"
         title="Cab booking questions, answered"
         pad="home"

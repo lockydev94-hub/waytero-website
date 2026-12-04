@@ -21,6 +21,7 @@ import {
   BedDouble, Hotel as HotelIcon, MapPin, Sparkles, Tag, Ticket, TrainFront,
 } from "lucide-react";
 import { Container, MotionFadeIn, MotionStagger, MotionStaggerItem } from "@/components/ui";
+import { categorySlug } from "@/lib/cabFleet";
 
 export interface OfferRoomType {
   id: number;
@@ -273,7 +274,16 @@ export default function OfferDetail({ offer }: { offer: PublicOfferDetail }) {
                 </div>
                 <div className="flex-1">
                   <div className="font-extrabold text-ink">
-                    {offer.target.vehicle_category_name ?? "Cab rides"}
+                    {offer.target.vehicle_category_name ? (
+                      <Link
+                        href={`/cabs/cars/category/${categorySlug(offer.target.vehicle_category_name)}`}
+                        className="transition-colors hover:text-primary-600 hover:underline"
+                      >
+                        {offer.target.vehicle_category_name}
+                      </Link>
+                    ) : (
+                      "Cab rides"
+                    )}
                   </div>
                   <p className="text-sm text-ink-4 mt-1">
                     Search your route — the coupon auto-applies at the review step for eligible rides.

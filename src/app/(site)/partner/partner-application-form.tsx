@@ -18,7 +18,12 @@ const initialState = {
 // The application card only — the band around it (heading, mesh background,
 // the #apply anchor) is server-rendered so the hero's jump link works from
 // the prerendered HTML.
-export default function PartnerApplicationCard() {
+export default function PartnerApplicationCard({
+  showHotel = true,
+}: {
+  /** The hotel vertical is switched off — do not recruit for it. */
+  showHotel?: boolean;
+}) {
   const [form, setForm] = useState(initialState);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +76,7 @@ export default function PartnerApplicationCard() {
                 value={form.business_name} onChange={update("business_name")} />
               <Select label="Business type" required value={form.business_type} onChange={update("business_type")}>
                 <option>Cab operator</option>
-                <option>Hotel / Homestay</option>
+                {showHotel && <option>Hotel / Homestay</option>}
                 <option>Tour operator</option>
                 <option>Other</option>
               </Select>

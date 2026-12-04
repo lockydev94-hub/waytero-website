@@ -9,6 +9,7 @@ import {
   HeroMarquee,
   ServicesSection,
   RideTypesSection,
+  CabFleetSection,
   WhyUsSection,
   TourPackagesSection,
   TestimonialsSection,
@@ -31,11 +32,21 @@ import IntentBanner from "@/components/sections/IntentBanner";
 import HeroStatsStrip from "@/components/renderers/HeroStatsStrip";
 import LandmarksSection from "@/components/renderers/LandmarksSection";
 import { getLandingRefs, type LandingRef } from "@/lib/landingIndex";
-import { getAvailability, hiddenServices, type ServiceKey } from "@/lib/availability";
+import {
+  getAvailability,
+  hiddenServices,
+  stripHiddenServiceTree,
+  type ServiceKey,
+} from "@/lib/availability";
+import type { PublicCity, PublicTripType } from "@/services/cabService";
+import { cabBootstrap } from "@/lib/cabBootstrap";
+import { fetchHomepageFleet, type HomepageFleet } from "@/lib/cabFleet";
+import { fetchGuestReviews, type ReviewSummary } from "@/lib/reviews";
+import JsonLd, { faqPageSchema } from "@/components/sections/JsonLd";
 
-/** Synthetic band id for the place-pickup strip. Negative so it can never
- *  collide with a CMS section row. */
+/** Synthetic band ids. Negative so they can never collide with a CMS row. */
 const LANDMARKS_BAND_ID = -1;
+const CAB_FLEET_BAND_ID = -2;
 
 /** Section keys whose content is sourced from a single vertical — hidden
  *  site-wide when that vertical is disabled or has zero real supply. */
@@ -76,7 +87,6 @@ const VARIANT_LIST_KEYS: Record<string, string> = {
   HOW_IT_WORKS: "steps",
   PARTNERS: "partners",
   STATS: "stats",
-  TESTIMONIALS: "testimonials",
 };
 
 /**
@@ -93,8 +103,13 @@ function bandWillPaint(
   hidden: ServiceKey[],
   offers: PublicOfferSlide[],
   counts: HomepageBandCounts | null,
+  reviews: ReviewSummary | null,
 ): boolean {
   const v = section.variant || {};
+  // Reviews are no longer CMS copy: the band paints only when the booking
+  // database has approved feedback to show.
+  if (section.section_key === "TESTIMONIALS")
+    return !!reviews && reviews.items.length > 0;
   const listKey = VARIANT_LIST_KEYS[section.section_key];
   if (listKey) return Array.isArray(v[listKey]) && (v[listKey] as unknown[]).length > 0;
 
@@ -128,19 +143,31 @@ function bandWillPaint(
  * down or returns nothing.
  */
 export default async function HomepageServer() {
-  const [data, av, offers, counts, landingRefs] = await Promise.all([
-    publicCmsService.getHomepage(),
-    getAvailability(),
-    publicCmsService.getOffers(),
-    publicCmsService.getHomepageBandCounts(),
-    getLandingRefs(),
-  ]);
+  const [rawData, av, offers, counts, landingRefs, cab, reviews, fleet] =
+    await Promise.all([
+      publicCmsService.getHomepage(),
+      getAvailability(),
+      publicCmsService.getOffers(),
+      publicCmsService.getHomepageBandCounts(),
+      getLandingRefs(),
+      cabBootstrap(),
+      // Approved guest feedback, straight from the booking database.
+      fetchGuestReviews({ limit: 12 }),
+      // The live city fleet, injected under Ride Types. Null when the price
+      // card cannot be read — the band is then left out entirely.
+      fetchHomepageFleet(6),
+    ]);
   const hidden = hiddenServices(av);
+  // Band copy is admin-authored inside `variant`, so a switched-off vertical
+  // is removed from the strings as well as its links and sections.
+  const data = stripHiddenServiceTree(rawData, hidden);
   const sections = (data?.sections?.length ? data.sections : defaultSections()) as HomepageSection[];
   const storeLinks = data?.footer?.app_store_links;
 
   const visible = sections.filter(
-    (s) => !bandIsHiddenByService(s, hidden) && bandWillPaint(s, hidden, offers, counts),
+    (s) =>
+      !bandIsHiddenByService(s, hidden) &&
+      bandWillPaint(s, hidden, offers, counts, reviews),
   );
 
   // Place pages get a band of their own directly under the tours band — the
@@ -150,9 +177,22 @@ export default async function HomepageServer() {
   // alternation below never counts a band that will not paint.
   const places = landingRefs.filter((r) => r.page_type === "PLACE_CABS");
   const showLandmarks = places.length > 0 && !hidden.includes("CAB");
+  const showFleet = !!fleet && fleet.cars.length > 0 && !hidden.includes("CAB");
   const bands: HomepageSection[] = [];
   for (const s of visible) {
     bands.push(s);
+    // The fleet showcase belongs immediately under Choose Your Ride Type:
+    // trip types answer "what kind of journey", the cars answer "which cab".
+    if (showFleet && s.section_key === "RIDE_TYPES") {
+      bands.push({
+        id: CAB_FLEET_BAND_ID,
+        section_key: "CAB_FLEET",
+        display_order: s.display_order,
+        is_active: true,
+        service_type: "CAB",
+        variant: {},
+      });
+    }
     if (showLandmarks && s.section_key === "TOUR_PACKAGES") {
       bands.push({
         id: LANDMARKS_BAND_ID,
@@ -176,8 +216,20 @@ export default async function HomepageServer() {
     }
   }
 
+  // The FAQ band is admin-authored; mirror its visible questions as FAQPage
+  // structured data so Google can read the Q&A without executing the
+  // accordion. Only non-empty pairs are emitted.
+  const faqVariant = bands.find((s) => s.section_key === "FAQ")?.variant as
+    | Record<string, unknown>
+    | undefined;
+  const faqItems = ((faqVariant?.faqs ?? []) as Array<{
+    question?: string;
+    answer?: string;
+  }>).filter((f) => f.question?.trim() && f.answer?.trim());
+
   return (
     <>
+      {faqItems.length > 0 && <JsonLd data={faqPageSchema(faqItems as { question: string; answer: string }[])} />}
       {bands.map((s) => (
         <SectionSwitch
           key={s.id}
@@ -187,6 +239,10 @@ export default async function HomepageServer() {
           bg={tones.get(s.id)}
           storeLinks={storeLinks}
           places={places}
+          tripTypes={cab.tripTypes}
+          cities={cab.cities}
+          reviews={reviews}
+          fleet={fleet}
         />
       ))}
     </>
@@ -210,6 +266,10 @@ function SectionSwitch({
   bg,
   storeLinks,
   places,
+  tripTypes,
+  cities,
+  reviews,
+  fleet,
 }: {
   section: HomepageSection;
   hidden: ServiceKey[];
@@ -219,6 +279,13 @@ function SectionSwitch({
   storeLinks?: { android?: string; ios?: string };
   /** Published PLACE_CABS refs — the synthetic places band's rows. */
   places?: LandingRef[];
+  /** Server-fetched cab pills so the hero search SSRs with real content. */
+  tripTypes?: PublicTripType[];
+  cities?: PublicCity[];
+  /** Approved guest feedback for the testimonials band. */
+  reviews?: ReviewSummary | null;
+  /** Live city fleet for the synthetic band under Ride Types. */
+  fleet?: HomepageFleet | null;
 }) {
   const v = section.variant || {};
   // CMS can bind a section to a service type; the section keys above are
@@ -236,7 +303,14 @@ function SectionSwitch({
               the card, the photo and the four figures are all on the first
               screen together — as in the design. */}
           <div className="lg:flex lg:min-h-[calc(100svh-105px)] lg:flex-col">
-            <HeroSection variant={v} serviceType={section.service_type} hiddenServices={hidden} offers={offers} />
+            <HeroSection
+              variant={v}
+              serviceType={section.service_type}
+              hiddenServices={hidden}
+              offers={offers}
+              initialTripTypes={tripTypes}
+              initialCities={cities}
+            />
             {/* Four-cell proof band welded to the hero's bottom edge (design). */}
             <HeroStatsStrip variant={v} />
           </div>
@@ -251,6 +325,8 @@ function SectionSwitch({
       return <ServicesSection variant={v} hidden={hidden} bg={bg} />;
     case "RIDE_TYPES":
       return <RideTypesSection variant={v} bg={bg} />;
+    case "CAB_FLEET":
+      return fleet ? <CabFleetSection fleet={fleet} bg={bg} /> : null;
     case "WHY_US":
       return <WhyUsSection variant={v} bg={bg} />;
     case "TOUR_PACKAGES":
@@ -258,7 +334,7 @@ function SectionSwitch({
     case "LANDMARKS":
       return <LandmarksSection places={places ?? []} bg={bg} />;
     case "TESTIMONIALS":
-      return <TestimonialsSection variant={v} bg={bg} />;
+      return <TestimonialsSection variant={v} bg={bg} reviews={reviews} />;
     case "STATS":
       return <StatsSection variant={v} bg={bg} />;
     case "PARTNERS":

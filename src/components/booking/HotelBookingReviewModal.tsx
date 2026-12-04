@@ -19,6 +19,7 @@ import {
   CheckCircle2, AlertCircle, Info, ShieldCheck, Sparkles,
 } from "lucide-react";
 import type { HotelQuoteOut } from "@/services/hotelService";
+import TermsAcceptGate from "./TermsAcceptGate";
 import { cabService } from "@/services/cabService";
 import type { CouponApplyOut } from "@/services/cabService";
 import { COUPON_FUNDING_LABELS } from "@/services/cabService";
@@ -48,6 +49,8 @@ export interface HotelBookingReviewModalProps {
   initialCoupon?: string;
   /** Offer title carried from the offer page — display-only context chip. */
   offerTitle?: string;
+  /** This hotel's own published policies, one line each. */
+  terms?: string[];
   onConfirm: (opts: { guest_name: string; guest_mobile?: string; coupon_code?: string; discount_amount?: number }) => Promise<void> | void;
 }
 
@@ -67,6 +70,7 @@ export default function HotelBookingReviewModal({
   submitting,
   initialCoupon,
   offerTitle,
+  terms = [],
   onConfirm,
 }: HotelBookingReviewModalProps) {
   const [coupon, setCoupon] = useState("");
@@ -76,6 +80,11 @@ export default function HotelBookingReviewModal({
   const [guestName, setGuestName] = useState("");
   const [guestMobile, setGuestMobile] = useState("");
   const [guestError, setGuestError] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+
+  useEffect(() => {
+    if (!open) setTermsAccepted(false);
+  }, [open]);
 
   const couponRequest = useRef(0);
   const bookingKey = JSON.stringify([hotelId, checkIn, checkOut, roomsCount, guests, quote]);
@@ -150,6 +159,10 @@ export default function HotelBookingReviewModal({
   const handleConfirm = () => {
     if (!guestName.trim()) {
       setGuestError("Primary guest name is required");
+      return;
+    }
+    if (terms.length > 0 && !termsAccepted) {
+      setGuestError("Please accept the hotel policies to continue");
       return;
     }
     onConfirm({
@@ -350,6 +363,20 @@ export default function HotelBookingReviewModal({
           </div>
         </div>
 
+        {terms.length > 0 && (
+          <div className="px-6 pb-5">
+            <TermsAcceptGate
+              terms={terms}
+              accepted={termsAccepted}
+              onAcceptedChange={(value) => {
+                setTermsAccepted(value);
+                if (value) setGuestError(null);
+              }}
+              hint="Hotel policies · read before you book"
+            />
+          </div>
+        )}
+
         <div className="px-6 py-4 border-t border-ink-8 flex items-center justify-end gap-2 flex-shrink-0">
           <button
             onClick={() => !submitting && onClose()}
@@ -359,7 +386,12 @@ export default function HotelBookingReviewModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || (terms.length > 0 && !termsAccepted)}
+            title={
+              terms.length > 0 && !termsAccepted
+                ? "Accept the hotel policies first"
+                : undefined
+            }
             className="px-6 h-11 rounded-xl bg-gradient-to-br from-primary-600 to-primary-700 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm disabled:opacity-50"
           >
             {submitting ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}

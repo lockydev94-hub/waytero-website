@@ -24,6 +24,7 @@ import type { ServiceType } from "@/types/cms";
 import type { ServiceKey } from "@/lib/availability";
 import HeroSearchForm from "@/components/sections/HeroSearchForm";
 import type { PublicOfferSlide } from "@/services/publicCms";
+import type { PublicCity, PublicTripType } from "@/services/cabService";
 
 /**
  * HeroSection — the homepage's opening band.
@@ -60,6 +61,10 @@ interface HeroSectionProps {
   /** Kept in the contract for the homepage bundle; the redesigned hero seats
    *  offers in the OFFERS band instead of a sidebar slider. */
   offers?: PublicOfferSlide[];
+  /** Server-fetched search data so the booking card SSRs with real pills
+   *  instead of "Loading trip types…" / "Select city". */
+  initialTripTypes?: PublicTripType[];
+  initialCities?: PublicCity[];
 }
 
 interface TrustItem {
@@ -142,7 +147,12 @@ function navy(alpha: number): string {
   return `rgba(6, 23, 48, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 }
 
-export default function HeroSection({ variant, hiddenServices = [] }: HeroSectionProps) {
+export default function HeroSection({
+  variant,
+  hiddenServices = [],
+  initialTripTypes,
+  initialCities,
+}: HeroSectionProps) {
   const eyebrow = pick<string>(variant, "variant_tag", "") || DEFAULT_EYEBROW;
   const headline = pick<string>(variant, "headline", "") || DEFAULT_HEADLINE;
   const subline = pick<string>(variant, "subheadline", "") || DEFAULT_SUBHEADLINE;
@@ -192,7 +202,7 @@ export default function HeroSection({ variant, hiddenServices = [] }: HeroSectio
             <div className="absolute inset-0 lg:hidden">
               <Image
                 src={mobileImage}
-                alt=""
+                alt={headline}
                 fill
                 priority
                 sizes="100vw"
@@ -209,7 +219,7 @@ export default function HeroSection({ variant, hiddenServices = [] }: HeroSectio
             <div className="absolute inset-x-0 bottom-[260px] top-0 hidden overflow-hidden lg:block">
               <Image
                 src={bgImage}
-                alt=""
+                alt={headline}
                 fill
                 priority
                 sizes="100vw"
@@ -350,7 +360,7 @@ export default function HeroSection({ variant, hiddenServices = [] }: HeroSectio
             >
               <Image
                 src={DEFAULT_CAR}
-                alt=""
+                alt="White WayTero sedan cab"
                 width={1774}
                 height={887}
                 sizes="(min-width: 1440px) 460px, 34vw"
@@ -362,6 +372,8 @@ export default function HeroSection({ variant, hiddenServices = [] }: HeroSectio
               hiddenServices={hiddenServices}
               appearance="light"
               secondaryTabLabel={ctaText || "Explore Tour Packages"}
+              initialTripTypes={initialTripTypes}
+              initialCities={initialCities}
             />
           </MotionFadeIn>
         </div>

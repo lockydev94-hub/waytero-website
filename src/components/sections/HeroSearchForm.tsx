@@ -1355,7 +1355,7 @@ function TourPanel() {
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left hover:bg-primary-50 transition-colors border-b border-ink-8 last:border-0"
                 >
                   {s.primary_image_url ? (
-                    <Image src={s.primary_image_url} alt="" width={40} height={40} className="h-10 w-10 rounded-lg object-cover flex-shrink-0" />
+                    <Image src={s.primary_image_url} alt={s.package_name} width={40} height={40} className="h-10 w-10 rounded-lg object-cover flex-shrink-0" />
                   ) : (
                     <span className="h-10 w-10 rounded-lg bg-primary-50 text-[#F05A22] flex items-center justify-center flex-shrink-0">
                       <Sparkles className="h-4 w-4" />
@@ -1420,6 +1420,24 @@ interface HeroSearchFormProps {
   /** Label for the third tab on the light card — the hero passes the CMS
    *  CTA copy ("Explore Tour Packages"). */
   secondaryTabLabel?: string;
+  /** Server-fetched cab trip types and cities. Seeding state with them is what
+   *  makes the first HTML paint carry the real pills and city name; the
+   *  refetch effects below still refresh them on the client. */
+  initialTripTypes?: PublicTripType[];
+  initialCities?: PublicCity[];
+}
+
+/** Bhubaneswar first (the page is "Across Odisha"), then any city with
+ *  coordinates, then the first row. Shared by the SSR seed and the client
+ *  effect so both pick the same city. */
+function pickDefaultCity(list: PublicCity[]): PublicCity | null {
+  if (!list.length) return null;
+  return (
+    list.find((c) => c.city_code === "BBS") ??
+    list.find((c) => c.latitude != null && c.longitude != null) ??
+    list[0] ??
+    null
+  );
 }
 
 export default function HeroSearchForm({
@@ -1427,6 +1445,8 @@ export default function HeroSearchForm({
   hiddenServices = [],
   appearance = "glass",
   secondaryTabLabel = "Explore Tour Packages",
+  initialTripTypes = [],
+  initialCities = [],
 }: HeroSearchFormProps) {
   const light = appearance === "light";
   const tabs = useMemo(() => ([
@@ -1441,19 +1461,22 @@ export default function HeroSearchForm({
       : defaultService,
   );
 
-  // Trip types — fetched from the backend (NOT hardcoded).
-  const [tripTypes, setTripTypes] = useState<PublicTripType[]>([]);
+  // Trip types — seeded from the server, then refreshed from the backend.
+  const [tripTypes, setTripTypes] = useState<PublicTripType[]>(initialTripTypes);
 
   // Google Maps key (admin-configured via /public/cab/google-maps-key).
   const [mapsKey, setMapsKey]     = useState<string | null>(process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? null);
   const [mapsReady, setMapsReady] = useState(false);
 
   // Active cities for city-fallback + nearest-city lookup.
-  const [cities, setCities]       = useState<PublicCity[]>([]);
+  const [cities, setCities]       = useState<PublicCity[]>(initialCities);
   // Default the hero to Bhubaneswar if the cities list includes it — the
   // hero is "Across Odisha" — otherwise fall back to the first city with
-  // lat/lng populated, then the first city in the list.
-  const [selectedCity, setSelectedCity] = useState<PublicCity | null>(null);
+  // lat/lng populated, then the first city in the list. Seeded server-side so
+  // the first paint already reads "Bhubaneswar".
+  const [selectedCity, setSelectedCity] = useState<PublicCity | null>(() =>
+    pickDefaultCity(initialCities),
+  );
 
   useEffect(() => {
     cabService.getTripTypes()
@@ -1487,9 +1510,7 @@ export default function HeroSearchForm({
   // first city with coords, then the first city.
   useEffect(() => {
     if (selectedCity || cities.length === 0) return;
-    const bbs = cities.find(c => c.city_code === "BBS");
-    const withCoords = cities.find(c => c.latitude != null && c.longitude != null);
-    setSelectedCity(bbs ?? withCoords ?? cities[0] ?? null);
+    setSelectedCity(pickDefaultCity(cities));
   }, [cities, selectedCity]);
 
   const panels = (

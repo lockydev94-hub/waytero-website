@@ -28,10 +28,15 @@ import CoverageBand from "@/components/sections/CoverageBand";
 import VerticalsBand from "@/components/sections/VerticalsBand";
 import CancellationFactsBand from "@/components/sections/CancellationFactsBand";
 import publicCmsService from "@/services/publicCms";
-import { getAvailability, serviceVisible } from "@/lib/availability";
+import {
+  getAvailability,
+  serviceVisible,
+  visibleServicesPhrase,
+} from "@/lib/availability";
 import { pageMetadata, type SeoContent } from "@/services/seoService";
 import type { LandingStat } from "@/lib/landingIndex";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
+import { BRAND } from "@/lib/brand";
 
 const FALLBACK: SeoContent = {
   title: "About Us — WayTero",
@@ -86,21 +91,38 @@ export default async function AboutPage() {
   const tours = counts?.TOUR_PACKAGES ?? 0;
   if (cabCities > 0) stats.push({ value: cabCities, label: "cities with live cab fares" });
   if (routes > 0) stats.push({ value: routes, label: "routes with a set fare" });
-  if (hotels > 0) stats.push({ value: hotels, label: "hotels bookable today" });
-  if (tours > 0) stats.push({ value: tours, label: "tour packages live" });
+  if (hotels > 0 && serviceVisible(av, "HOTEL"))
+    stats.push({ value: hotels, label: "hotels bookable today" });
+  if (tours > 0 && serviceVisible(av, "TOUR"))
+    stats.push({ value: tours, label: "tour packages live" });
+
+  const servicesLine = visibleServicesPhrase(av);
+  const servicesCap =
+    servicesLine.charAt(0).toUpperCase() + servicesLine.slice(1);
 
   // Authored, engine-checked answers. Every number quoted below is read from
   // the live policy / band-count payload, so an admin edit re-answers it.
   const faqs: FaqItem[] = [
     {
       question: "What can I actually book on WayTero today?",
-      answer:
-        "Cabs, hotels and tour packages — and the counts on this page are the rows in the booking tables, not a marketing estimate. A vertical with no supply has its pages taken down rather than left up as an empty search form.",
+      answer: `${servicesCap} — and the counts on this page are the rows in the booking tables, not a marketing estimate. A vertical with no supply has its pages taken down rather than left up as an empty search form.`,
     },
     {
       question: "Where do the prices on this site come from?",
-      answer:
-        "Cab fares come from the same engine that prices a real booking: base fare with its included kilometres, a per-km rate beyond that, driver allowance, and tolls or night charges where they apply. Hotels publish a nightly rate per room, and tour packages are priced per package at your traveller count, with inclusions and exclusions listed. The total you pay, taxes included where the platform charges them, is on screen before you confirm anything.",
+      answer: [
+        serviceVisible(av, "CAB")
+          ? "Cab fares come from the same engine that prices a real booking: base fare with its included kilometres, a per-km rate beyond that, driver allowance, and tolls or night charges where they apply."
+          : "",
+        serviceVisible(av, "HOTEL")
+          ? "Hotels publish a nightly rate per room."
+          : "",
+        serviceVisible(av, "TOUR")
+          ? "Tour packages are priced per package at your traveller count, with inclusions and exclusions listed."
+          : "",
+        "The total you pay is on screen before you confirm anything.",
+      ]
+        .filter(Boolean)
+        .join(" "),
     },
     {
       question: "What happens to my money if I cancel?",
@@ -116,7 +138,7 @@ export default async function AboutPage() {
     {
       question: "How do I join as a partner?",
       answer:
-        "Apply on the partner page with your documents — identity, GST where applicable, and bank details. Applications are reviewed and answered within 48 hours. Settlement runs against completed bookings: an invoice is generated and the balance collected before payout, through the partner desk rather than an automatic deduction.",
+        "Apply on the partner page with your documents — identity, business registration where applicable, and bank details. Applications are reviewed and answered within 48 hours. Settlement runs against completed bookings: an invoice is generated and the balance collected before payout, through the partner desk rather than an automatic deduction.",
     },
   ];
 
@@ -137,9 +159,18 @@ export default async function AboutPage() {
                 We&apos;re building <span className="text-gradient-primary">Odisha&apos;s Travel Operating System</span>
               </h1>
               <p className="mt-4 max-w-2xl text-base sm:text-lg text-ink-3 leading-relaxed">
-                One platform for cabs, hotels and tour packages — where every price,
+                One platform for {visibleServicesPhrase(av)} — where every price,
                 every policy and every number on this page comes out of the same
                 database that takes your booking.
+              </p>
+              {/* Visible name variants. Google links a business to its
+                  spellings from on-page text, and "Way Tero" is what the
+                  Google Business Profile and YouTube channel call us. Written
+                  for humans, not stuffed. */}
+              <p className="mt-3 max-w-2xl text-sm text-ink-4 leading-relaxed">
+                {BRAND.legalName}, trading as WayTero — also written as{" "}
+                <strong className="font-semibold text-ink-2">Way Tero</strong> and{" "}
+                <strong className="font-semibold text-ink-2">Way Tero Travels</strong>.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 {serviceVisible(av, "CAB") && (
@@ -258,9 +289,12 @@ export default async function AboutPage() {
       <CtaSection
         variant={{
           title: "Travel with WayTero",
-          subtitle: "Book cabs, hotels and tours with upfront, GST-inclusive pricing — priced by the same engine that takes your booking.",
-          cta_text: "Browse hotels",
-          cta_link: "/hotels/results",
+          subtitle: `Book ${visibleServicesPhrase(av)} with upfront pricing, shown before you pay — priced by the same engine that takes your booking.`,
+          ...(serviceVisible(av, "CAB")
+            ? { cta_text: "Book a cab", cta_link: "/cabs" }
+            : serviceVisible(av, "HOTEL")
+              ? { cta_text: "Browse hotels", cta_link: "/hotels/results" }
+              : { cta_text: "Browse tour packages", cta_link: "/tours" }),
         }}
         bg="white"
         pad="tight"

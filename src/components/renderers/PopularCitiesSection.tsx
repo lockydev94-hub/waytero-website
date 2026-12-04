@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Building2, MapPin } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, Building2, MapPin } from "lucide-react";
 import { Container, Section, SectionHeader, MotionGlow } from "@/components/ui";
 import { MotionStagger, MotionStaggerItem } from "@/components/ui";
 import { pick, type BandTone } from "@/types/cms";
@@ -11,9 +12,12 @@ import { cabPricesPath } from "@/lib/cityRoutes";
    WayTero — homepage "Popular Cities" band
 
    Data source: GET /public/cab/cities — only cities that are active and
-   can actually quote a cab (vehicle_count > 0) are listed. A pill links
-   to that city's published landing page, or to the tours list filtered to
-   the city when none exists, so it never points at a 404.
+   can actually quote a cab (vehicle_count > 0) are listed. Each card now
+   carries the city's thumbnail (published city landing page banner, else the
+   city's first tour photo), with a gradient fallback when neither exists —
+   never a broken image. A card links to that city's published landing page,
+   or to the tours list filtered to the city when none exists, so it never
+   points at a 404.
    ============================================================ */
 
 interface PublicCity {
@@ -21,6 +25,7 @@ interface PublicCity {
   name: string;
   state_name?: string | null;
   vehicle_count?: number;
+  image_url?: string | null;
 }
 
 /** Which published page best represents a city — hub first, then cabs. */
@@ -34,7 +39,7 @@ function cityHref(refs: LandingRef[], city: PublicCity): string {
     if (hit) return `/${hit.slug}`;
   }
   // No published landing page for this city yet. Its canonical cab price
-  // list still means what the pill says, and it is a real path URL.
+  // list still means what the card says, and it is a real path URL.
   return cabPricesPath(city.name);
 }
 
@@ -46,7 +51,7 @@ export default async function PopularCitiesSection({
   bg?: BandTone;
 }) {
   const eyebrow = pick<string>(variant, "variant_tag", "We operate here");
-  const title = pick<string>(variant, "headline", "Popular Cities");
+  const title = pick<string>(variant, "headline", "Cities Where We Operate Cab & Tour Services");
   const subtitle = pick<string>(
     variant,
     "subheadline",
@@ -74,24 +79,51 @@ export default async function PopularCitiesSection({
     <Section bg={bg} pad="home" id="cities" overlay="grid-faint">
       <Container size="wide">
         <SectionHeader eyebrow={eyebrow} title={title} subtitle={subtitle} accent="primary" underline animatedEyebrow scale="home" />
-        <MotionStagger className="flex flex-wrap justify-center gap-2.5">
-          {cities.slice(0, 18).map((c) => (
-            <MotionStaggerItem key={c.id}>
-              <MotionGlow color="primary" intensity={0.15} size={200} className="rounded-full">
+        <MotionStagger className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {cities.slice(0, 8).map((c) => (
+            <MotionStaggerItem key={c.id} className="h-full">
+              <MotionGlow color="primary" intensity={0.14} size={220} className="h-full rounded-2xl">
                 <Link
                   href={cityHref(refs, c)}
-                  className="group inline-flex items-center gap-2 rounded-full border border-ink-7 bg-white px-4 py-2.5 transition-all duration-300 ease-[var(--ease-wt)] hover:-translate-y-0.5 hover:border-primary-300 hover:bg-primary-50/50 hover:shadow-wt-lg"
+                  className="group relative flex aspect-[4/3] h-full flex-col justify-end overflow-hidden rounded-2xl border border-ink-7 transition-all duration-500 ease-[var(--ease-wt)] hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-wt-xl"
                 >
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-primary-600/10 text-primary-700 transition-colors group-hover:bg-primary-600 group-hover:text-white">
-                    <Building2 className="h-3.5 w-3.5" />
-                  </span>
-                  <span className="text-[13px] font-bold text-ink group-hover:text-primary-700">{c.name}</span>
-                  {c.state_name && (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] text-ink-4">
-                      <MapPin className="h-3 w-3" />
-                      {c.state_name}
-                    </span>
+                  {c.image_url ? (
+                    <Image
+                      src={c.image_url}
+                      alt={`${c.name} cab and tour services`}
+                      width={480}
+                      height={360}
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden
+                      className="absolute inset-0 bg-gradient-to-br from-primary-100 via-white to-accent-100"
+                    />
                   )}
+                  <div
+                    aria-hidden
+                    className="absolute inset-0 bg-gradient-to-t from-ink-900/85 via-ink-900/25 to-transparent"
+                  />
+                  <div className="relative z-10 p-4 text-white">
+                    <div className="flex items-center gap-2">
+                      <span className="grid h-7 w-7 place-items-center rounded-full bg-white/15 backdrop-blur">
+                        <Building2 className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="text-base font-extrabold tracking-tight">{c.name}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      {c.state_name ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-white/75">
+                          <MapPin className="h-3 w-3" /> {c.state_name}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      <ArrowRight className="h-4 w-4 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
+                    </div>
+                  </div>
                 </Link>
               </MotionGlow>
             </MotionStaggerItem>

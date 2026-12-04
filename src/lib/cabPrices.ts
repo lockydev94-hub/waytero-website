@@ -23,6 +23,29 @@ export interface CabPricePackage {
   night_halt_included: boolean;
 }
 
+/** One actual car inside a rate class. Price comes from the class packages. */
+export interface CabPriceModel {
+  id: number;
+  name: string;
+  slug: string;
+  vehicle_class: string;
+  vehicle_label: string;
+  vehicle_category_id: number;
+  category_name: string;
+  seating_capacity: number | null;
+  luggage_capacity: number | null;
+  description: string | null;
+  image_url: string | null;
+  icon_url: string | null;
+  features: string[];
+  seo_title: string | null;
+  seo_description: string | null;
+  seo_keywords: string | null;
+  display_order: number;
+  is_featured: boolean;
+  available_vehicles: number;
+}
+
 export interface CabPriceClass {
   vehicle_class: string;
   vehicle_label: string;
@@ -31,7 +54,9 @@ export interface CabPriceClass {
   vehicle_category_id: number;
   category_name: string;
   image_url: string | null;
+  icon_url?: string | null;
   rate_source: "CITY" | "PLATFORM";
+  models?: CabPriceModel[];
   packages: CabPricePackage[];
 }
 

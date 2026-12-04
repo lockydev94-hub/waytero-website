@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BedDouble, Car, MapPinned, RotateCcw } from "lucide-react";
 import { Container, Section, SectionHeader, MotionStagger, MotionStaggerItem } from "@/components/ui";
 import publicCmsService from "@/services/publicCms";
+import { getAvailability, serviceVisible } from "@/lib/availability";
 import { cabLadder, tourLadder, type LadderRow } from "@/lib/cancellationLadder";
 import type { BandTone } from "@/types/cms";
 
@@ -70,8 +71,21 @@ export default async function CancellationFactsBand({
    *  its own name. */
   id?: string;
 }) {
-  const policy = await publicCmsService.getCancellationPolicy();
+  const [policy, av] = await Promise.all([
+    publicCmsService.getCancellationPolicy(),
+    getAvailability(),
+  ]);
   if (!policy) return null;
+
+  // One card per OPEN vertical: a hotel card on a platform with the hotel
+  // service switched off is a promise the site cannot keep.
+  const showCab = serviceVisible(av, "CAB");
+  const showTour = serviceVisible(av, "TOUR");
+  const showHotel = serviceVisible(av, "HOTEL");
+  const cardCount = Number(showCab) + Number(showTour) + Number(showHotel);
+  if (cardCount === 0) return null;
+  const gridCols =
+    cardCount === 3 ? "lg:grid-cols-3" : cardCount === 2 ? "lg:grid-cols-2" : "lg:grid-cols-1";
 
   const hotelNote = (policy.hotel?.note ?? "").trim();
   // Cards take the opposite light step to the band, or they vanish into it.
@@ -91,13 +105,18 @@ export default async function CancellationFactsBand({
           scale={pad === "home" || pad === "tight" ? "home" : "default"}
         />
 
-        <MotionStagger className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          <MotionStaggerItem className="h-full">
-            <LadderCard icon={Car} name="Cabs" rows={cabLadder(policy.cab)} tone={cardTone} />
-          </MotionStaggerItem>
-          <MotionStaggerItem className="h-full">
-            <LadderCard icon={MapPinned} name="Tours" rows={tourLadder(policy.tour)} tone={cardTone} />
-          </MotionStaggerItem>
+        <MotionStagger className={`mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 ${gridCols}`}>
+          {showCab && (
+            <MotionStaggerItem className="h-full">
+              <LadderCard icon={Car} name="Cabs" rows={cabLadder(policy.cab)} tone={cardTone} />
+            </MotionStaggerItem>
+          )}
+          {showTour && (
+            <MotionStaggerItem className="h-full">
+              <LadderCard icon={MapPinned} name="Tours" rows={tourLadder(policy.tour)} tone={cardTone} />
+            </MotionStaggerItem>
+          )}
+          {showHotel && (
           <MotionStaggerItem className="h-full">
             <div className={`flex h-full flex-col rounded-2xl border p-5 ${cardTone}`}>
               <div className="flex items-center gap-2.5">
@@ -122,6 +141,7 @@ export default async function CancellationFactsBand({
               </Link>
             </div>
           </MotionStaggerItem>
+          )}
         </MotionStagger>
 
         <div className={`mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border px-5 py-4 ${stripTone}`}>

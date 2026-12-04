@@ -8,10 +8,13 @@ import JsonLd, {
   webPageSchema,
 } from "@/components/sections/JsonLd";
 import LandingHero from "@/components/landing/LandingHero";
+import PlaceCabHero from "@/components/landing/PlaceCabHero";
 import ServiceTypeSelector from "@/components/landing/ServiceTypeSelector";
 import LandingBlockRenderer from "@/components/renderers/landing/LandingBlockRenderer";
+import CabSearchForm from "@/components/sections/CabSearchForm";
 import StickyCtaBar from "@/components/landing/StickyCtaBar";
 import type { LandingBundle } from "@/lib/landingIndex";
+import type { PublicCity, PublicTripType } from "@/services/cabService";
 
 // ============================================================
 // LandingPageView — server composition of a landing page: the
@@ -116,8 +119,55 @@ function offerFrom(data: LandingBundle) {
   return { lowPrice: low, offerCount: count };
 }
 
-export default function LandingPageView({ data }: { data: LandingBundle }) {
+export default function LandingPageView({
+  data,
+  showCabSearch = false,
+  initialTripTypes,
+  initialCities,
+}: {
+  data: LandingBundle;
+  /** Cab vertical is open — the city hub then opens with a pre-filled search
+   *  card instead of a CTA that sends the visitor to another page. */
+  showCabSearch?: boolean;
+  /** Server-fetched cab feeds so the hero form's first paint carries the
+   *  real trip-type pills and the selected city. */
+  initialTripTypes?: PublicTripType[];
+  initialCities?: PublicCity[];
+}) {
   const jsonLd = buildJsonLd(data);
+  const carRental = data.page_type === "CITY_CAR_RENTAL";
+  const citySearch =
+    showCabSearch &&
+    (data.page_type === "CITY_HUB" || carRental) &&
+    data.scope.kind === "city" ? (
+      <>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="text-sm font-extrabold tracking-tight text-ink">
+            {carRental
+              ? `Book a car in ${data.scope.display_name}`
+              : `Book a cab in ${data.scope.display_name}`}
+          </p>
+          <p className="text-[11px] text-ink-4">
+            {carRental
+              ? "Pickup pre-filled, driver included — choose your package"
+              : `Pickup pre-filled in ${data.scope.display_name} — choose your trip`}
+          </p>
+        </div>
+        <CabSearchForm
+          variant="hero"
+          initialTripType={carRental ? "DAILY" : "LOCAL"}
+          initialTripTypes={initialTripTypes}
+          initialCities={initialCities}
+          initialPickup={{
+            label: data.scope.display_name,
+            lat: data.scope.latitude,
+            lng: data.scope.longitude,
+            city_id: data.scope.city_id ?? data.scope.id,
+            city_name: data.scope.name,
+          }}
+        />
+      </>
+    ) : undefined;
 
   return (
     <>
@@ -125,7 +175,14 @@ export default function LandingPageView({ data }: { data: LandingBundle }) {
         <JsonLd key={i} data={node} />
       ))}
 
-      <LandingHero data={data} />
+      {/* A place page with no curated photo is a booking entry point, not a
+          brochure: the dark hero carries a pre-filled search card. Admin-
+          uploaded hero photos keep the standard photo treatment. */}
+      {data.page_type === "PLACE_CABS" && data.hero.image_source === "gradient" ? (
+        <PlaceCabHero data={data} />
+      ) : (
+        <LandingHero data={data} searchCard={citySearch} />
+      )}
 
       {data.page_type === "CITY_HUB" && (
         <ServiceTypeSelector siblings={data.siblings} scopeName={data.scope.display_name} />

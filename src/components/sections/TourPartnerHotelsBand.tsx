@@ -3,6 +3,7 @@ import { Star, BedDouble, ArrowUpRight } from "lucide-react";
 import { Container, Section, SectionHeader, MotionStagger, MotionStaggerItem } from "@/components/ui";
 import { API_BASE } from "@/lib/apiBase";
 import { hotelCityPath } from "@/lib/cityRoutes";
+import { getAvailability, serviceVisible } from "@/lib/availability";
 import type { BandTone } from "@/types/cms";
 
 /* ============================================================
@@ -40,6 +41,11 @@ export default async function TourPartnerHotelsBand({
   bg?: BandTone;
 }) {
   if (cityIds.length === 0) return null;
+
+  // Stays are a cross-sell, not tour content: with the hotel service off the
+  // band must not name hotels nobody can book.
+  const av = await getAvailability();
+  if (!serviceVisible(av, "HOTEL")) return null;
 
   let hotels: HotelRow[] = [];
   try {

@@ -4,6 +4,7 @@ import { Container, Section, SectionHeader, MotionStagger, MotionStaggerItem } f
 import { API_BASE } from "@/lib/apiBase";
 import type { CabCityRow } from "@/lib/cabCity";
 import { hotelCityPath } from "@/lib/cityRoutes";
+import { getAvailability, serviceVisible } from "@/lib/availability";
 
 /* ============================================================
    CabHotelPickups — hotel NAMES on the cab page, no cards.
@@ -33,6 +34,11 @@ export default async function CabHotelPickups({
   city: CabCityRow | null;
 }) {
   if (!city) return null;
+
+  // Cross-sell into a vertical the platform has switched off is the same
+  // broken promise as a nav link to it — the band goes away entirely.
+  const av = await getAvailability();
+  if (!serviceVisible(av, "HOTEL")) return null;
 
   let hotels: HotelRow[] = [];
   try {

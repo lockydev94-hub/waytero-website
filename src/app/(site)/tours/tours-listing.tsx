@@ -22,7 +22,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Container } from "@/components/ui";
 import TourFilters, { readFiltersFromParams, type InclusionLine } from "@/components/tours/TourFilters";
 import TourCard from "@/components/tours/TourCard";
-import { Loader2, SearchX, Search as SearchIcon, RefreshCcw } from "lucide-react";
+import { Loader2, SearchX, Search as SearchIcon, RefreshCcw, ArrowUpRight } from "lucide-react";
 import { tourService, type PublicTourPackage, type PublicTourDestination } from "@/services/tourService";
 import { citySlug } from "@/lib/citySlug";
 import { tourCityPath } from "@/lib/cityRoutes";
@@ -126,30 +126,40 @@ export default function ToursListingPage({
               <p className="text-sm text-ink-3">Cities on WayTero with live tour packages</p>
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {/* The city hero is the same 3:2 poster the admin uploads for tours
+              (1200×800), and its title is printed inside the artwork. The card
+              therefore uses that ratio and keeps all labels below the image, so
+              neither the picture nor the baked-in text is cropped or covered. */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             {destinations.slice(0, 6).map(d => (
               <Link
                 key={d.city_id}
                 href={tourCityPath(d.city_name)}
-                className="group relative overflow-hidden rounded-2xl bg-white shadow-wt aspect-[4/5] hover:shadow-wt-lg transition-all"
+                className="group overflow-hidden rounded-2xl bg-white shadow-wt hover:shadow-wt-lg transition-all hover:-translate-y-0.5"
               >
-                {d.hero_image_url ? (
-                  <Image
-                    src={d.hero_image_url}
-                    alt={d.city_name}
-                    fill
-                    sizes="(max-width: 768px) 50vw, 20vw"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary-700 to-accent-800" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-3 text-left text-white">
-                  <div className="text-sm font-extrabold leading-tight">{d.city_name}</div>
-                  <div className="text-[10px] text-white/80 mt-0.5">
-                    {d.package_count} tour{d.package_count === 1 ? "" : "s"}
+                <div className="relative aspect-[3/2] overflow-hidden bg-ink-9">
+                  {d.hero_image_url ? (
+                    <Image
+                      src={d.hero_image_url}
+                      alt={d.city_name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, 360px"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary-700 to-accent-800" />
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-left">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-extrabold leading-tight text-ink group-hover:text-primary-700 transition-colors">
+                      {d.city_name}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-4">
+                      {d.package_count} tour{d.package_count === 1 ? "" : "s"}
+                    </div>
                   </div>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-primary-600 opacity-70 group-hover:opacity-100 transition-opacity" />
                 </div>
               </Link>
             ))}

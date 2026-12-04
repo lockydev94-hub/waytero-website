@@ -277,7 +277,7 @@ export const PAGE_BODIES: Record<string, LegalPage> = {
       },
       {
         "question": "How do I get a GST invoice?",
-        "answer": "Eligible bookings generate a tax invoice, downloadable from the booking in My Bookings. If it is not there, email the booking number and the billing details and the desk issues it."
+        "answer": "Where GST applies to your booking, a tax invoice is generated and downloadable from the booking in My Bookings. If it is not there, email the booking number and the billing details and the desk issues it."
       },
       {
         "question": "My driver has not arrived. What now?",

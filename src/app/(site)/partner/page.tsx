@@ -29,20 +29,25 @@ import PartnerApplicationCard from "./partner-application-form";
 import publicCmsService from "@/services/publicCms";
 import type { LandingStat } from "@/lib/landingIndex";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
+import {
+  getAvailability,
+  serviceVisible,
+  visibleServicesPhrase,
+} from "@/lib/availability";
 
 /* ============================================================
    /partner — the supply side of the same honesty rule used on /about.
 
    Every claim here maps to an endpoint or a column:
      48-hour answer, one application per mobile  public_leads_api.py
-     KYC / bank / GST uploads, start PENDING     partner/api.py,
+     KYC / bank / registration uploads, PENDING  partner/api.py,
                                                  partner_documents
      enable or disable a service type            partner/api.py
      commission group + per-service rates        partner/api.py
      settleable = COMPLETED + invoiced + paid    settlement_api.py
    "Instant payouts", "daily settlements" and "no contracts, no
    minimums" are gone: settlement is finance-run against completed
-   bookings, and onboarding needs documents, GST and bank details.
+   bookings, and onboarding needs documents, registration and bank details.
    ============================================================ */
 
 const PERKS = [
@@ -75,7 +80,10 @@ const PERKS = [
 export default async function PartnerPage() {
   // Null when the API is unreachable — every number below is then omitted
   // rather than printed as zero.
-  const counts = await publicCmsService.getHomepageBandCounts();
+  const [counts, av] = await Promise.all([
+    publicCmsService.getHomepageBandCounts(),
+    getAvailability(),
+  ]);
   const cabCities = counts?.POPULAR_CITIES ?? 0;
   const routes = counts?.POPULAR_ROUTES ?? 0;
   const hotels = counts?.FEATURED_HOTELS ?? 0;
@@ -89,6 +97,7 @@ export default async function PartnerPage() {
 
   const types = [
     {
+      key: "CAB" as const,
       icon: Car,
       title: "Cab operators",
       apply: "Apply as a cab partner",
@@ -96,6 +105,7 @@ export default async function PartnerPage() {
       count: cabCities > 0 ? `${cabCities} cities with cab demand today` : null,
     },
     {
+      key: "HOTEL" as const,
       icon: Hotel,
       title: "Hotels & homestays",
       apply: "List your property",
@@ -103,13 +113,24 @@ export default async function PartnerPage() {
       count: hotels > 0 ? `${hotels} properties already on the shelf` : null,
     },
     {
+      key: "TOUR" as const,
       icon: Map,
       title: "Tour operators",
       apply: "Apply as a tour partner",
       desc: "Publish itineraries with their inclusions and exclusions, priced per traveller count.",
       count: tours > 0 ? `${tours} packages live right now` : null,
     },
-  ];
+  ].filter((type) => serviceVisible(av, type.key));
+
+  // Recruitment copy has to match what the platform is actually onboarding.
+  const perks = PERKS.map((perk, index) =>
+    index === 0
+      ? {
+          ...perk,
+          desc: `Travellers already searching ${visibleServicesPhrase(av)} in the cities WayTero sells in — not an audience you have to build.`,
+        }
+      : perk,
+  );
 
   const faqs: FaqItem[] = [
     {
@@ -125,7 +146,7 @@ export default async function PartnerPage() {
     {
       question: "Which documents do I have to upload?",
       answer:
-        "KYC documents and a bank account. Company partners add GST details. Each upload starts as pending and is verified before it counts, so apply only when you can get these together.",
+        "KYC documents and a bank account. Company partners add their business registration details. Each upload starts as pending and is verified before it counts, so apply only when you can get these together.",
     },
     {
       question: "Can I take my inventory offline again?",
@@ -156,8 +177,9 @@ export default async function PartnerPage() {
                 Put your business in front of <span className="text-gradient-primary">travellers booking today</span>
               </h1>
               <p className="mt-4 max-w-2xl text-base sm:text-lg text-ink-3 leading-relaxed">
-                Cab fleets, hotels and tour operators in the cities WayTero sells in. Apply, upload your
-                documents, and get settled against completed bookings you can audit in your own portal.
+                {visibleServicesPhrase(av).replace(/^./, (c) => c.toUpperCase())} in the cities
+                WayTero sells in. Apply, upload your documents, and get settled against completed
+                bookings you can audit in your own portal.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <ButtonLink href="#apply" variant="gradient-primary" size="lg" rightIcon={<ArrowRight className="h-4 w-4" />}>
@@ -195,7 +217,7 @@ export default async function PartnerPage() {
                 <li>
                   <a href="#apply" className="group flex items-center gap-2 font-bold text-ink-2 hover:text-primary-700">
                     <Wallet className="h-4 w-4 shrink-0 text-primary-600" aria-hidden />
-                    Have KYC, bank and GST details ready
+                    Have KYC, bank and business details ready
                     <ArrowRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                   </a>
                 </li>
@@ -219,7 +241,7 @@ export default async function PartnerPage() {
             scale="home"
           />
           <MotionStagger className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {PERKS.map((p) => {
+            {perks.map((p) => {
               const Icon = p.icon;
               const glowColor = ((p.tone as string) === "info" ? "primary" : p.tone) as "primary" | "accent" | "success" | "danger";
               return (
@@ -315,7 +337,7 @@ export default async function PartnerPage() {
             scale="home"
           />
           <div className="mt-6">
-            <PartnerApplicationCard />
+            <PartnerApplicationCard showHotel={serviceVisible(av, "HOTEL")} />
           </div>
         </Container>
       </Section>

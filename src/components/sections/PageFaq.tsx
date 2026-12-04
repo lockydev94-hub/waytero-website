@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { Container, Section, SectionHeader, MotionFadeIn } from "@/components/ui";
 
@@ -94,22 +94,19 @@ export default function PageFaq({
                       <ChevronDown className="h-4 w-4" />
                     </span>
                   </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        key="answer"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="px-5 pb-5 text-sm text-ink-3 leading-relaxed border-t border-ink-7 pt-4">
-                          {faq.answer}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {/* Always mounted — the closed answer collapses to height 0
+                      but its text stays in the HTML for crawlers. */}
+                  <motion.div
+                    initial={false}
+                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                    transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="px-5 pb-5 text-sm text-ink-3 leading-relaxed border-t border-ink-7 pt-4">
+                      {faq.answer}
+                    </div>
+                  </motion.div>
                 </div>
               </MotionFadeIn>
             );

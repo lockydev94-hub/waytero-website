@@ -24,22 +24,29 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   Car, Users, Luggage, MapPin, Navigation, Calendar, Clock,
   Info, ChevronRight, ChevronDown, Loader2, ShieldCheck, CheckCircle2,
   SearchX, ListFilter, RotateCcw, X, ArrowRight, Plus, Trash2, AlertTriangle,
+  Moon,
 } from "lucide-react";
 import { Container, MotionStagger, MotionStaggerItem, Card, MotionGlow } from "@/components/ui";
 import Badge from "@/components/ui/Badge";
 import BookingAuthGate from "@/components/booking/BookingAuthGate";
 import BookingReviewModal from "@/components/booking/BookingReviewModal";
 import ProfileCompletionModal from "@/components/auth/ProfileCompletionModal";
-import { cabService, type CabStopIn, type FareBreakdownItem, type FareEstimateOut, type PackageFareItem, type PublicCity, type TripCheckOut } from "@/services/cabService";
+import { cabService, type CabModelOption, type CabStopIn, type FareBreakdownItem, type FareEstimateOut, type PackageFareItem, type PublicCity, type TripCheckOut } from "@/services/cabService";
 import OutOfServiceAreaNotice from "@/components/forms/OutOfServiceAreaNotice";
+import PlaceAutocompleteInput from "@/components/forms/PlaceAutocompleteInput";
+import { useTaxConfig } from "@/lib/useTaxConfig";
+import { cabUpfrontTaxNote } from "@/lib/taxConfig";
 import { outOfServiceArea } from "@/lib/serviceArea";
 import { citySlug, findCityBySlug } from "@/lib/citySlug";
+import { categorySlug } from "@/lib/cabFleet";
 import { useAuth } from "@/hooks/useAuth";
 
 function formatMinutes(minutes: number): string {
@@ -47,6 +54,13 @@ function formatMinutes(minutes: number): string {
   const m = minutes % 60;
   if (h <= 0) return `${m}m`;
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+/** Night window used by the fare engine's night charge (22:00 – 06:00 IST).
+ *  The picker is already IST wall-clock, so the time string is enough. */
+function isNightClock(time: string): boolean {
+  const [h] = time.split(":").map(Number);
+  return Number.isFinite(h) && (h >= 22 || h < 6);
 }
 
 function formatArrival(iso: string): string {
@@ -71,7 +85,7 @@ const TRIP_LABELS: Record<string, string> = {
   OUTSTATION: "Outstation",
   AIRPORT: "Airport Transfer",
   ROUND_TRIP: "Round Trip",
-  DAILY: "Cab Rent",
+  DAILY: "Cab Rent (With Driver)",
 };
 
 const INR = (n: number | string) =>
@@ -96,13 +110,15 @@ function packageToOption(p: PackageFareItem, distanceKm: number): FareBreakdownI
     vehicle_category_id: p.vehicle_category_id,
     category_name: p.vehicle_label,
     seating_capacity: p.seating_capacity ?? undefined,
+    image_url: p.image_url ?? undefined,
+    icon_url: p.icon_url ?? undefined,
     base_fare: Number(p.price),
     minimum_km: p.included_km,
     per_km_rate: Number(p.extra_km_rate),
     driver_allowance: Number(p.driver_allowance),
-    night_charge_applied: Number(p.midnight_charge),
+    night_charge_applied: Number(p.midnight_charge) + Number(p.night_charge ?? 0),
     distance_charge: Number(p.extra_km_charge),
-    is_night: false,
+    is_night: !!p.is_night,
     total: Number(p.total),
     source: p.rate_source === "CITY" ? "city_specific" : "default",
     actual_km: distanceKm,
@@ -116,7 +132,9 @@ function packageToOption(p: PackageFareItem, distanceKm: number): FareBreakdownI
 
 /** Unique per option: several classes share one category. */
 const optionKey = (c: FareBreakdownItem) =>
-  c.vehicle_class ?? String(c.vehicle_category_id);
+  c.cab_model_id
+    ? `model-${c.cab_model_id}`
+    : c.vehicle_class ?? String(c.vehicle_category_id);
 
 // ── Filter helper (pure, client-side) ─────────────────────────────────────
 type SortMode = "recommended" | "price_asc" | "price_desc";
@@ -191,9 +209,18 @@ function ResultsContent() {
   const [pax, setPax] = useState(Number(params.get("pax") ?? "1"));
   const [notes, setNotes] = useState("");
   const distanceParam = params.get("distance_km");
+  // A fare row clicked on a landing page names the cab class it priced;
+  // keep the results page on that class instead of showing the whole card.
+  const categoryParam = params.get("category_id");
+  // A car's own landing page sends the exact model it was advertising, so
+  // "Book this cab" opens on that car rather than the whole class.
+  const modelParam = params.get("model_id");
   // Offer ride-through (carried from /offers/{slug} CTAs): slug is the
   // attribution hint sent to create-booking; coupon auto-applies in the
   // review modal; name is display-only.
+  // Set by the search form's One way / Round trip choice for Local and Cab
+  // Rent: the route is driven twice, so the server doubles the kilometres.
+  const returnToPickup = params.get("return_to_pickup") === "1";
   const offerSlug = params.get("offer") ?? "";
   const offerCoupon = params.get("coupon") ?? "";
   const offerName = params.get("offer_name") ?? "";
@@ -224,6 +251,7 @@ function ResultsContent() {
   );
   const [manualDistance, setManualDistance] = useState("");
   const [estimate, setEstimate] = useState<FareEstimateOut | null>(null);
+  const [cabModels, setCabModels] = useState<CabModelOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Pickup coords outside every serviced city → "not served yet" notice.
@@ -291,16 +319,61 @@ function ResultsContent() {
 
   // ── Sidebar filter state ─────────────────────────────────────────────────
   const [selectedCategories, setSelectedCategories] = useState<Set<number>>(new Set());
+  // Applied once, after the estimate says which classes this city can price.
+  const categoryPreselectDone = useRef(false);
   const [sortMode, setSortMode] = useState<SortMode>("recommended");
   const [minSeats, setMinSeats] = useState<number>(1);
   const [priceMin, setPriceMin] = useState<number | "">("");
   const [priceMax, setPriceMax] = useState<number | "">("");
   const [showAdvance, setShowAdvance] = useState<boolean>(false);
+  // Phones get the filter card collapsed so the first cab is above the fold;
+  // the panel is always open from `lg` up.
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  // The sidebar's route card is seeded from the URL (deep links carry the
+  // pickup/drop a landing or route page was priced for) and re-synced whenever
+  // the trip-warning editor saves a new route.
+  const [routePickupInput, setRoutePickupInput] = useState(pickup);
+  const [routeDropInput, setRouteDropInput] = useState(drop);
+  useEffect(() => setRoutePickupInput(pickup), [pickup]);
+  useEffect(() => setRouteDropInput(drop), [drop]);
 
   // Load cities for fallback city picker and to resolve the readable slug.
   useEffect(() => {
     cabService.getCities().then(setCities).catch(() => {});
   }, []);
+
+  // Route editors recommend places inside the trip's city: Maps predictions
+  // are biased to its centre, and the served-city list backs that up when
+  // Maps is unavailable.
+  const activeCity = useMemo(
+    () => cities.find((c) => c.id === cityId) ?? null,
+    [cities, cityId],
+  );
+  const placeBias = useMemo(
+    () =>
+      activeCity && activeCity.latitude != null && activeCity.longitude != null
+        ? { lat: activeCity.latitude, lng: activeCity.longitude }
+        : null,
+    [activeCity],
+  );
+  const placeFallbacks = useMemo(
+    () =>
+      cities.map((c) =>
+        c.state_name ? `${c.name}, ${c.state_name}` : c.name,
+      ),
+    [cities],
+  );
+
+  // Listed cars, re-read when the city changes so the fleet counts follow.
+  useEffect(() => {
+    let cancelled = false;
+    cabService
+      .getCabModels(cityId || undefined)
+      .then((rows) => { if (!cancelled) setCabModels(rows); })
+      .catch(() => { if (!cancelled) setCabModels([]); });
+    return () => { cancelled = true; };
+  }, [cityId]);
 
   useEffect(() => {
     if (!citySlugParam || cities.length === 0) return;
@@ -370,11 +443,32 @@ function ResultsContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A ?category_id from a landing card only becomes a filter when that class
+  // is actually priced here. A fleet category with no card row (Hatchback on
+  // a city that doesn't sell it) must not filter the page to zero results.
+  useEffect(() => {
+    if (!estimate || !categoryParam || categoryPreselectDone.current) return;
+    categoryPreselectDone.current = true;
+    const id = Number(categoryParam);
+    // Both products can hold the clicked class: a card package or a per-km
+    // category the card does not cover (Hatchback / Luxury).
+    const ids = new Set([
+      ...(estimate.packages ?? []).map((p) => p.vehicle_category_id),
+      ...estimate.categories.map((c) => c.vehicle_category_id),
+    ]);
+    if (Number.isInteger(id) && id > 0 && ids.has(id)) {
+      setSelectedCategories(new Set([id]));
+    }
+  }, [estimate, categoryParam]);
+
   // ── Seed: as a new estimate returns, add any new category ids to the
   //    visible set. Existing selections are preserved so the user's intent
   //    carries across trip-type switches. An empty set means "all visible".
   useEffect(() => {
     if (!estimate) return;
+    // Deep-linked to one class (clicked fare row): leave the customer's
+    // single-class view alone rather than merging the rest of the card in.
+    if (categoryParam) return;
     const source = (estimate.packages?.length ?? 0) > 0
       ? estimate.packages!.map(p => p.vehicle_category_id)
       : estimate.categories.map(c => c.vehicle_category_id);
@@ -444,6 +538,7 @@ function ResultsContent() {
               }
             : null,
           stops,
+          return_to_pickup: returnToPickup,
           pickup_datetime: date && time ? `${date}T${time}:00+05:30` : undefined,
           return_datetime:
             returnDate && returnTime ? `${returnDate}T${returnTime}:00+05:30` : undefined,
@@ -464,7 +559,7 @@ function ResultsContent() {
     };
     // `distanceKm` is deliberately absent: the server's measured distance can
     // update it, and re-checking on that write would loop.
-  }, [pickup, routeDrop, plat, plng, dlat, dlng, stops, tripType, date, time, returnDate, returnTime, cityId]);
+  }, [pickup, routeDrop, plat, plng, dlat, dlng, stops, tripType, date, time, returnDate, returnTime, cityId, returnToPickup]);
 
   // A trip with stops is longer than the direct line. When the server could
   // measure the whole chain, its figure replaces the straight-line default; a
@@ -505,11 +600,59 @@ function ResultsContent() {
   const options = useMemo<FareBreakdownItem[]>(() => {
     if (!estimate) return [];
     const packages = estimate.packages ?? [];
-    if (packages.length > 0) {
-      return packages.map((p) => packageToOption(p, estimate.distance_km));
+
+    /** One priced row per listed car. The class quote is shared by every car
+     *  in it, so the price the customer sees is still the check-out price. */
+    const expand = (base: FareBreakdownItem): FareBreakdownItem[] => {
+      const matches = cabModels.filter((m) =>
+        base.vehicle_class
+          ? m.vehicle_class === base.vehicle_class
+          : m.vehicle_category_id === base.vehicle_category_id,
+      );
+      if (matches.length === 0) return [base];
+      return matches.map((m) => ({
+        ...base,
+        category_name: base.category_name,
+        image_url: m.image_url ?? base.image_url,
+        icon_url: m.icon_url ?? base.icon_url,
+        seating_capacity: m.seating_capacity ?? base.seating_capacity,
+        cab_model_id: m.id,
+        cab_model_name: m.name,
+        cab_model_slug: m.slug,
+      }));
+    };
+
+    const list =
+      packages.length === 0
+        ? estimate.categories.flatMap(expand)
+        : (() => {
+            const cards = packages.map((p) =>
+              packageToOption(p, estimate.distance_km),
+            );
+            // A city card does not have to cover every fleet category: HATCHBACK
+            // and LUXURY, for example, exist and have platform per-km rules but
+            // no card row. Dropping them hid sellable cabs from the page (and
+            // left their fleet card unclickable), so the priced-per-km
+            // categories the card misses are appended — clearly per-km, and
+            // booked on the per-km engine.
+            const covered = new Set(
+              packages.map((p) => p.vehicle_category_id),
+            );
+            const perKmOnly = estimate.categories.filter(
+              (c) => !covered.has(c.vehicle_category_id),
+            );
+            return [...cards.flatMap(expand), ...perKmOnly.flatMap(expand)];
+          })();
+    // Deep-linked from a car page: show that car alone. If the model is not
+    // priced here (a class the city does not sell), the full list stays so the
+    // customer is not dropped on an empty page.
+    const vehicleId = modelParam ? Number(modelParam) : null;
+    if (vehicleId) {
+      const only = list.filter((option) => option.cab_model_id === vehicleId);
+      if (only.length) return only;
     }
-    return estimate.categories;
-  }, [estimate]);
+    return list;
+  }, [estimate, cabModels, modelParam]);
 
   const usingPackages = (estimate?.packages?.length ?? 0) > 0;
 
@@ -737,6 +880,49 @@ function ResultsContent() {
     tripWarningShown.current = null;
   };
 
+  // Apply a route edited straight from the sidebar card. Coordinates and the
+  // searched distance belong to the old ends, so they are cleared: the trip
+  // check geocodes the new names and its measured kilometres re-quote fares.
+  const applyRouteEnds = (nextPickupRaw: string, nextDropRaw: string) => {
+    const nextPickup = nextPickupRaw.trim();
+    const nextDrop = tripType === "DAILY" ? "" : nextDropRaw.trim();
+    if (!nextPickup) {
+      toast.error("Add a pickup location.");
+      return;
+    }
+    if (tripType !== "DAILY" && !nextDrop) {
+      toast.error("Add a drop location for this booking type.");
+      return;
+    }
+    if (nextPickup === pickup && nextDrop === routeDrop) return;
+    const sp = new URLSearchParams(params.toString());
+    setQueryValue(sp, "pickup", nextPickup);
+    setQueryValue(sp, "drop", nextDrop);
+    sp.delete("plat");
+    sp.delete("plng");
+    sp.delete("dlat");
+    sp.delete("dlng");
+    sp.delete("distance_km");
+    router.replace(`/cabs/results?${sp.toString()}`, { scroll: false });
+
+    setPickup(nextPickup);
+    setDrop(nextDrop);
+    setPlat(null);
+    setPlng(null);
+    setDlat(null);
+    setDlng(null);
+    setDistanceKm(null);
+    setManualDistance("");
+    setSelected(null);
+    setAuthOpen(false);
+    setReviewOpen(false);
+    setCreated(null);
+    setTripCheck(null);
+    setTripCheckLoading(false);
+    routeEditedRef.current = true;
+    toast.success("Route updated — recalculating fares.");
+  };
+
   // Reset filters to defaults (does NOT touch trip-type, city, or distance).
   const resetFilters = useCallback(() => {
     setSelectedCategories(new Set());
@@ -764,6 +950,7 @@ function ResultsContent() {
         city_id: effectiveCityId,
         trip_type: tripType,
         vehicle_category_id: selected.vehicle_category_id,
+        ...(selected.cab_model_id ? { cab_model_id: selected.cab_model_id } : {}),
         // A package option names the class it was priced from; the server then
         // prices this exact trip from the card instead of the per-km engine, so
         // the total shown and the total booked are the same arithmetic.
@@ -784,6 +971,7 @@ function ResultsContent() {
         // Stops are extra legs: the server measures them, so they are part of
         // the distance the customer agreed to.
         ...(stops.length ? { stops } : {}),
+        ...(returnToPickup ? { return_to_pickup: true } : {}),
         // +05:30 = the wall-clock time the customer chose, as an exact instant.
         pickup_datetime: `${date}T${time}:00+05:30`,
         return_datetime:
@@ -829,7 +1017,7 @@ function ResultsContent() {
     returnTime: string;
     passengers: number;
     notes: string;
-  }) => {
+  }, silent = false) => {
     setDate(next.date);
     setTime(next.time);
     setReturnDate(next.returnDate);
@@ -844,11 +1032,33 @@ function ResultsContent() {
     setQueryValue(sp, "return_time", next.returnTime);
     setQueryValue(sp, "pax", String(next.passengers));
     router.replace(`/cabs/results?${sp.toString()}`, { scroll: false });
-    toast.success("Trip details saved — fare updated for the new time.");
+    if (!silent) toast.success("Trip details saved — fare updated for the new time.");
+  };
+
+  // Sidebar schedule edit: every pick re-quotes the same way the review step
+  // does (the chosen cab is re-attached by keepSelection) without the toast.
+  const applySchedule = (patch: {
+    date?: string;
+    time?: string;
+    returnDate?: string;
+    returnTime?: string;
+  }) => {
+    applyTripDetails({
+      date: patch.date ?? date,
+      time: patch.time ?? time,
+      returnDate: patch.returnDate ?? returnDate,
+      returnTime: patch.returnTime ?? returnTime,
+      passengers: pax,
+      notes,
+    }, true);
   };
 
   const heading = `Cabs · ${TRIP_LABELS[tripType] ?? tripType}`;
   const sub = [pickup, routeDrop].filter(Boolean).join(" → ") || "Pick a route";
+  // The fare engine charges night duty only on per-km categories (the card's
+  // package prices are published as-is), but the flag tells the customer the
+  // time they picked was priced as a night trip.
+  const nightPickup = !!time && isNightClock(time);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary-50/50 via-white to-white">
@@ -894,6 +1104,14 @@ function ResultsContent() {
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="h-3.5 w-3.5" /> {pax} pax
                 </span>
+                {nightPickup && (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full bg-accent-500/20 px-2.5 py-0.5 text-[11px] font-bold text-accent-200"
+                    title="Pickups between 10 pm and 6 am are priced as night trips; the rate card's night charge is itemised in the fare."
+                  >
+                    <Moon className="h-3.5 w-3.5" /> Night pickup
+                  </span>
+                )}
               </div>
             </div>
             <div className="text-right">
@@ -918,19 +1136,32 @@ function ResultsContent() {
         </Container>
       </div>
 
-      <Container size="xl" className="py-8 lg:py-10">
+      {/* Extra bottom room on phones so the chat launcher never sits on the
+          last fare card's price row. */}
+      <Container size="xl" className="pt-8 pb-28 lg:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
           {/* ── Sidebar: filters + booking type + advance ───────────────── */}
           <MotionGlow color="primary" intensity={0.06} size={420} className="rounded-2xl h-fit lg:sticky lg:top-24">
           <aside className="bg-white/85 backdrop-blur-md border border-ink-7 rounded-2xl p-5 space-y-5 shadow-wt-sm">
             {/* Title */}
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-ink flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+                aria-expanded={mobileFiltersOpen}
+                aria-controls="results-filters"
+                className="text-sm font-extrabold text-ink flex items-center gap-2 lg:pointer-events-none"
+              >
                 <span className="h-7 w-7 rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-white flex items-center justify-center shadow-wt-accent">
                   <ListFilter className="h-3.5 w-3.5" />
                 </span>
                 Filters
-              </h2>
+                <ChevronDown
+                  className={`h-4 w-4 text-ink-4 transition-transform lg:hidden ${
+                    mobileFiltersOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
               <button
                 type="button"
                 onClick={resetFilters}
@@ -940,6 +1171,18 @@ function ResultsContent() {
               </button>
             </div>
 
+            {!mobileFiltersOpen && (
+              <p className="lg:hidden -mt-2 text-[11px] text-ink-4">
+                {filteredCategories.length} cab{filteredCategories.length === 1 ? "" : "s"} ·{" "}
+                {TRIP_LABELS[tripType] ?? tripType} · {pickup || "Pickup"}
+                {routeDrop ? ` → ${routeDrop}` : ""} — tap to change.
+              </p>
+            )}
+
+            <div
+              id="results-filters"
+              className={`${mobileFiltersOpen ? "block" : "hidden"} lg:block space-y-5`}
+            >
             {/* ── Booking type switcher ─────────────────────────── */}
             <section>
               <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
@@ -953,7 +1196,10 @@ function ResultsContent() {
                       key={code}
                       type="button"
                       onClick={() => changeTripType(code)}
-                      className={`h-9 px-2.5 text-[11px] font-semibold uppercase tracking-wider rounded-lg border transition-colors ${
+                      /* min-h, not h: "Cab Rent (With Driver)" wraps to three
+                         lines in a 260px sidebar and used to spill out of its
+                         pill onto the explanatory line below. */
+                      className={`min-h-9 px-2.5 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wider leading-[1.15] rounded-lg border transition-colors ${
                         active
                           ? "bg-primary-600 text-white border-primary-600"
                           : "bg-ink-9 text-ink-2 border-ink-7 hover:border-primary-300"
@@ -1037,6 +1283,121 @@ function ResultsContent() {
                 </ul>
               </section>
             )}
+
+            {/* ── Route (pickup / drop, prefilled from the link) ── */}
+            <section>
+              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+                Route
+              </h3>
+              <div className="space-y-1.5">
+                <PlaceAutocompleteInput
+                  value={routePickupInput}
+                  onChange={setRoutePickupInput}
+                  placeholder="Pickup location"
+                  ariaLabel="Pickup location"
+                  bias={placeBias}
+                  fallbackOptions={placeFallbacks}
+                  className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600 placeholder:text-ink-5"
+                />
+                {tripType !== "DAILY" && (
+                  <PlaceAutocompleteInput
+                    value={routeDropInput}
+                    onChange={setRouteDropInput}
+                    placeholder="Drop location"
+                    ariaLabel="Drop location"
+                    bias={placeBias}
+                    fallbackOptions={placeFallbacks}
+                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600 placeholder:text-ink-5"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => applyRouteEnds(routePickupInput, routeDropInput)}
+                  disabled={
+                    routePickupInput.trim() === pickup &&
+                    (tripType === "DAILY" || routeDropInput.trim() === routeDrop)
+                  }
+                  className="w-full h-9 rounded-lg bg-ink text-[11px] font-bold text-white transition-colors hover:bg-ink-2 disabled:opacity-40"
+                >
+                  Update route
+                </button>
+              </div>
+            </section>
+
+            {/* ── Schedule (re-quotes without opening the review step) ── */}
+            <section>
+              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+                Schedule
+              </h3>
+              <div className="grid grid-cols-2 gap-1.5">
+                <label className="block">
+                  <span className="mb-1 block text-[10px] font-semibold text-ink-4">
+                    Pickup date
+                  </span>
+                  <input
+                    type="date"
+                    value={date}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => applySchedule({ date: e.target.value })}
+                    aria-label="Pickup date"
+                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[10px] font-semibold text-ink-4">
+                    Pickup time
+                  </span>
+                  <input
+                    type="time"
+                    value={time}
+                    onChange={(e) => applySchedule({ time: e.target.value })}
+                    aria-label="Pickup time"
+                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                  />
+                </label>
+                {(tripType === "ROUND_TRIP" || tripType === "DAILY") && (
+                  <>
+                    <label className="block">
+                      <span className="mb-1 block text-[10px] font-semibold text-ink-4">
+                        {tripType === "DAILY" ? "Rental ends" : "Return date"}
+                      </span>
+                      <input
+                        type="date"
+                        value={returnDate}
+                        min={date || new Date().toISOString().slice(0, 10)}
+                        onChange={(e) => applySchedule({ returnDate: e.target.value })}
+                        aria-label={tripType === "DAILY" ? "Rental end date" : "Return date"}
+                        className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-[10px] font-semibold text-ink-4">
+                        {tripType === "DAILY" ? "End time" : "Return time"}
+                      </span>
+                      <input
+                        type="time"
+                        value={returnTime}
+                        onChange={(e) => applySchedule({ returnTime: e.target.value })}
+                        aria-label={tripType === "DAILY" ? "Rental end time" : "Return time"}
+                        className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                      />
+                    </label>
+                  </>
+                )}
+              </div>
+              {(!date || !time) && (
+                <p className="mt-1.5 text-[10px] text-ink-4 leading-snug">
+                  Add a pickup date and time to book.
+                </p>
+              )}
+              {date && time && nightPickup && (
+                <p className="mt-1.5 flex items-start gap-1 text-[10px] leading-snug text-accent-700">
+                  <Moon className="mt-px h-3 w-3 shrink-0" />
+                  Night pickup (10 pm–6 am): the night charge on the rate card is added to
+                  every cab whose card defines one, and shown as its own line.
+                </p>
+              )}
+            </section>
 
             {/* ── Stops + trip-type guard ───────────────────────── */}
             <section>
@@ -1271,6 +1632,7 @@ function ResultsContent() {
             >
               ← Edit search
             </button>
+            </div>
           </aside>
           </MotionGlow>
 
@@ -1387,7 +1749,7 @@ function ResultsContent() {
         heading="Confirm your booking"
         subheading={
           selected
-            ? `${selected.category_name} · ${INR(selected.total)} for ${effectiveDistance ?? "—"} km`
+            ? `${selected.cab_model_name ?? selected.category_name} · ${INR(selected.total)} for ${effectiveDistance ?? "—"} km`
             : undefined
         }
       />
@@ -1516,11 +1878,13 @@ function ResultsContent() {
                     <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-ink-4">
                       Pickup
                     </span>
-                    <input
+                    <PlaceAutocompleteInput
                       value={routeDraft.pickup}
-                      onChange={(e) => updateRouteDraft({ pickup: e.target.value })}
+                      onChange={(v) => updateRouteDraft({ pickup: v })}
                       placeholder="Pickup location"
-                      autoComplete="off"
+                      ariaLabel="Pickup location"
+                      bias={placeBias}
+                      fallbackOptions={placeFallbacks}
                       className="h-10 w-full rounded-lg border border-ink-7 bg-ink-9 px-3 text-sm text-ink focus:border-primary-600 focus:outline-none"
                     />
                   </label>
@@ -1530,11 +1894,13 @@ function ResultsContent() {
                       <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-ink-4">
                         {tripType === "ROUND_TRIP" ? "Destination / return from" : "Drop"}
                       </span>
-                      <input
+                      <PlaceAutocompleteInput
                         value={routeDraft.drop}
-                        onChange={(e) => updateRouteDraft({ drop: e.target.value })}
+                        onChange={(v) => updateRouteDraft({ drop: v })}
                         placeholder="Drop location"
-                        autoComplete="off"
+                        ariaLabel={tripType === "ROUND_TRIP" ? "Destination" : "Drop location"}
+                        bias={placeBias}
+                        fallbackOptions={placeFallbacks}
                         className="h-10 w-full rounded-lg border border-ink-7 bg-ink-9 px-3 text-sm text-ink focus:border-primary-600 focus:outline-none"
                       />
                     </label>
@@ -1635,16 +2001,14 @@ function ResultsContent() {
                       </ul>
                     )}
                     <div className="flex gap-1.5">
-                      <input
+                      <PlaceAutocompleteInput
                         value={routeDraft.newStop}
-                        onChange={(e) => updateRouteDraft({ newStop: e.target.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addDraftStop();
-                          }
-                        }}
+                        onChange={(v) => updateRouteDraft({ newStop: v })}
+                        onEnterWithoutSuggestion={addDraftStop}
                         placeholder="Add a stop, e.g. Konark"
+                        ariaLabel="Add a stop"
+                        bias={placeBias}
+                        fallbackOptions={placeFallbacks}
                         className="h-9 flex-1 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:border-primary-600 focus:outline-none placeholder:text-ink-5"
                       />
                       <button
@@ -1817,6 +2181,8 @@ function CabCard({
   // A card-priced option carries its package; the rows then are the package
   // price and its overflow, not a per-km computation.
   const pkg = cat.package;
+  // Tax wording follows the admin's GST switch, not a hard-coded claim.
+  const tax = useTaxConfig();
 
   // The backend is the source of truth (single calculate_fare function),
   // but we render the matching breakdown rows so the customer sees the
@@ -1869,6 +2235,11 @@ function CabCard({
           ? INR(pkg.driver_allowance)
           : <span className="text-ink-4 font-medium">Included</span>,
     });
+    // Night duty is part of the published card now, so the package breakdown
+    // carries the same line the per-km rows do.
+    if (Number(pkg.night_charge) > 0) {
+      rows.push({ label: "Night pickup", value: INR(pkg.night_charge) });
+    }
     if (Number(pkg.midnight_charge) > 0) {
       rows.push({ label: "Midnight return", value: INR(pkg.midnight_charge) });
     }
@@ -2006,13 +2377,36 @@ function CabCard({
       <div className="flex flex-wrap items-start justify-between gap-4">
         {/* Left: cab identity */}
         <div className="flex items-start gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center flex-shrink-0 shadow-wt-primary group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300">
-            <Car className="h-7 w-7" />
+          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center flex-shrink-0 shadow-wt-primary group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300 overflow-hidden">
+            {cat.icon_url || cat.image_url ? (
+              <Image
+                src={(cat.icon_url ?? cat.image_url) as string}
+                alt={cat.cab_model_name ?? cat.category_name ?? "Cab"}
+                width={56}
+                height={56}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Car className="h-7 w-7" />
+            )}
           </div>
           <div>
-            <h3 className="text-lg font-bold text-ink group-hover:text-primary-700 transition-colors">{cat.category_name}</h3>
-            {cat.vehicle_models && (
-              <p className="text-xs text-ink-4 mt-0.5">{cat.vehicle_models}</p>
+            <h3 className="text-lg font-bold text-ink group-hover:text-primary-700 transition-colors">
+              <Link
+                href={
+                  cat.cab_model_slug
+                    ? `/cabs/cars/${cat.cab_model_slug}`
+                    : `/cabs/cars/category/${categorySlug(cat.category_name)}`
+                }
+                className="hover:text-primary-700 hover:underline"
+              >
+                {cat.cab_model_name ?? cat.category_name}
+              </Link>
+            </h3>
+            {(cat.cab_model_name || cat.vehicle_models) && (
+              <p className="text-xs text-ink-4 mt-0.5">
+                {cat.cab_model_name ? cat.category_name : cat.vehicle_models}
+              </p>
             )}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-4">
               {cat.seating_capacity != null && (
@@ -2027,6 +2421,13 @@ function CabCard({
                   {pkg.toll_included && pkg.parking_included
                     ? "Toll & parking included"
                     : "Toll & parking extra"}
+                </span>
+              )}
+              {!pkg && (
+                <span title="This category is not on the city's package card; it is priced per kilometre by the fare engine.">
+                  <Badge tone="info" size="sm" icon={<Info className="h-3 w-3" />}>
+                    Per-km fare
+                  </Badge>
                 </span>
               )}
               {isCityPrice ? (
@@ -2047,7 +2448,7 @@ function CabCard({
         {/* Right: price */}
         <div className="text-right">
           <div className="text-3xl font-extrabold text-gradient-primary tracking-tight tabular-nums">{INR(cat.total)}</div>
-          <div className="text-[11px] text-ink-4 mt-1">Upfront fare · GST added at trip close</div>
+          <div className="text-[11px] text-ink-4 mt-1">{cabUpfrontTaxNote(tax)}</div>
         </div>
       </div>
 

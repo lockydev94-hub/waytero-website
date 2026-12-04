@@ -32,6 +32,28 @@ export interface PublicVehicleCategory {
   display_order: number;
 }
 
+export interface CabModelOption {
+  id: number;
+  name: string;
+  slug: string;
+  vehicle_class: string;
+  vehicle_label: string;
+  vehicle_category_id: number;
+  category_name: string;
+  seating_capacity: number | null;
+  luggage_capacity: number | null;
+  description: string | null;
+  image_url: string | null;
+  icon_url: string | null;
+  features: string[];
+  seo_title: string | null;
+  seo_description: string | null;
+  seo_keywords: string | null;
+  display_order: number;
+  is_featured: boolean;
+  available_vehicles: number;
+}
+
 export interface FareBreakdownItem {
   vehicle_category_id: number;
   category_name: string;
@@ -63,6 +85,10 @@ export interface FareBreakdownItem {
   /** Rate-card class this row prices, when the row came from the card. */
   vehicle_class?: string;
   vehicle_models?: string | null;
+  /** The exact car beside the class, when the listing names one. */
+  cab_model_id?: number;
+  cab_model_name?: string;
+  cab_model_slug?: string;
   /** The package behind this row — present only for card-priced options. */
   package?: PackageFareItem;
 }
@@ -77,6 +103,9 @@ export interface PackageFareItem {
   seating_capacity?: number | null;
   vehicle_category_id: number;
   category_name: string;
+  /** Category media uploaded in admin Settings → Vehicle Categories. */
+  image_url?: string | null;
+  icon_url?: string | null;
   rental_type: string; // LOCAL | OUTSTATION | DAILY
   included_hours: number;
   included_km: number;
@@ -90,6 +119,9 @@ export interface PackageFareItem {
   extra_km_charge: number;
   driver_allowance: number;
   midnight_charge: number;
+  /** Night-duty surcharge from the card, already inside `total`. */
+  night_charge: number;
+  is_night: boolean;
   total: number;
   rate_source: "CITY" | "PLATFORM";
   toll_included: boolean;
@@ -158,6 +190,7 @@ export interface CreateCabBookingIn {
    *  showed. The server re-prices from the class, hours and kilometres. */
   pricing_mode?: "PACKAGE" | "PER_KM";
   vehicle_class?: string;
+  cab_model_id?: number;
   hours?: number;
   km?: number;
   days?: number;
@@ -170,6 +203,9 @@ export interface CreateCabBookingIn {
   /** Places the car visits between pickup and drop. The server measures the
    *  extra legs, so a detour is priced rather than ignored. */
   stops?: CabStopIn[];
+  /** The journey comes back to its pickup (local round trip, Cab Rent driven
+   *  home). The server doubles the measured route on this flag. */
+  return_to_pickup?: boolean;
   pickup_datetime: string;
   /** Return date for ROUND_TRIP. ISO datetime. */
   return_datetime?: string;
@@ -335,6 +371,10 @@ export const cabService = {
   getVehicleCategories: (): Promise<PublicVehicleCategory[]> =>
     get("/public/cab/vehicle-categories"),
 
+  /** Master cars for the listing, with live fleet counts for the city. */
+  getCabModels: (cityId?: number): Promise<CabModelOption[]> =>
+    get("/public/cab/models", cityId ? { city_id: cityId } : {}),
+
   getFareEstimate: (
     city_id: number,
     distance_km: number,
@@ -360,6 +400,7 @@ export const cabService = {
     stops?: CabStopIn[];
     pickup_datetime?: string;
     return_datetime?: string;
+    return_to_pickup?: boolean;
     distance_km?: number;
   }): Promise<TripCheckOut> => {
     const json = await post<{ data: TripCheckOut }>("/public/cab/trip-check", body);

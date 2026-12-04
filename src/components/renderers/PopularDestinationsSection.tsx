@@ -40,7 +40,7 @@ interface Destination {
  */
 export default async function PopularDestinationsSection({ variant, bg = "white" }: PopularDestinationsSectionProps) {
   const eyebrow = pick<string>(variant, "variant_tag", pick<string>(variant, "eyebrow", "Where to next"));
-  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Popular Destinations"));
+  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Popular Odisha Destinations & Tour Packages"));
   const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Trending spots this season — handpicked for every kind of traveler."));
 
   let destinations: Destination[] = [];
@@ -80,22 +80,36 @@ export default async function PopularDestinationsSection({ variant, bg = "white"
             return (
               <MotionStaggerItem
                 key={d.city_id}
-                className="h-full w-[45%] min-w-[170px] max-w-[320px] shrink-0 grow snap-start sm:w-[220px]"
+                className="h-full w-[68%] min-w-[210px] max-w-[300px] shrink-0 grow snap-start sm:w-[240px]"
               >
                 <MotionGlow color="primary" intensity={0.2} size={240} className="h-full rounded-2xl">
                   <MotionTilt max={3} className="h-full">
                     <Link
                       href={href}
-                      className="group relative block h-full aspect-[4/5] rounded-2xl overflow-hidden border border-ink-7 hover:border-primary-300 hover:shadow-wt-xl transition-all duration-500 ease-[var(--ease-wt)]"
+                      /* 3:2 matches the crop admins upload for tour media
+                         (admin-portal PackageEditor → 1200×800), so the
+                         poster fills the card without being sliced. */
+                      className="group relative block h-full aspect-[3/2] rounded-2xl overflow-hidden border border-ink-7 hover:border-primary-300 hover:shadow-wt-xl transition-all duration-500 ease-[var(--ease-wt)]"
                     >
                       {image ? (
                         <>
                           {/* ── With image: photo card ── */}
                           <Image
                             src={image}
-                            alt={name}
-                            fill
-                            sizes="(max-width: 640px) 45vw, 260px"
+                            /* Descriptive, not just the city name: this is the
+                               anchor image for the city's tour page. */
+                            alt={`${name} tour packages and sightseeing in Odisha`}
+                            /* Explicit dimensions keep the fallback `src` at
+                               600px. With `fill`, Next points `src` at the
+                               largest 3840px candidate — real browsers pick
+                               from `sizes`, but the HTML advertises a 4K
+                               download for a 260px card. */
+                            width={320}
+                            height={213}
+                            /* No `sizes`: its presence makes Next point `src`
+                               at the largest 3840 candidate. Without it the
+                               URL set is 600/1200 and `src` is 600 — still
+                               sharp for the 260px card at 2x. */
                             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-ink-900/85 via-ink-900/25 to-transparent" />
@@ -103,11 +117,11 @@ export default async function PopularDestinationsSection({ variant, bg = "white"
                           <div className="absolute top-3 right-3 z-10 inline-flex items-center px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/90 backdrop-blur text-primary-700">
                             {d.package_count} tour{d.package_count === 1 ? "" : "s"}
                           </div>
-                          <div className="absolute bottom-0 left-0 right-0 p-4 text-white">
-                            <div className="text-xs text-white/70 mb-1 inline-flex items-center gap-1">
+                          <div className="absolute bottom-0 left-0 right-0 p-3 text-white">
+                            <div className="text-[11px] text-white/70 mb-0.5 inline-flex items-center gap-1">
                               <MapPin className="h-3 w-3" /> Odisha
                             </div>
-                            <h3 className="text-lg font-bold group-hover:text-accent-200 transition-colors">{name}</h3>
+                            <h3 className="text-base font-bold group-hover:text-accent-200 transition-colors">{name}</h3>
                           </div>
                         </>
                       ) : (

@@ -10,6 +10,7 @@ import { MotionStagger, MotionStaggerItem } from "@/components/ui";
 import { resolveSeo, toMetadata } from "@/services/seoService";
 import { getAvailability, serviceVisible } from "@/lib/availability";
 import { API_BASE } from "@/lib/apiBase";
+import { fetchRouteStartingFares, formatStartingFare } from "@/lib/routeFares";
 import JsonLd, {
   breadcrumbList,
   itemList,
@@ -69,7 +70,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const seo = await resolveSeo("CAB", {
     title: "Cab Routes from Bhubaneswar",
     description:
-      "Every inter-city cab corridor WayTero runs from Bhubaneswar, with the road distance for each. Open a route to see live fares by vehicle type.",
+      "Every inter-city cab corridor WayTero runs from Bhubaneswar, with the road distance and the starting fare for each. Open a route to see live fares by every vehicle type.",
     keywords: [
       "cab routes from Bhubaneswar",
       "Bhubaneswar to Puri cab",
@@ -86,6 +87,11 @@ export default async function RoutesHubPage() {
   if (!serviceVisible(av, "CAB")) notFound();
 
   const items = await loadAllRoutes();
+  // Starting fares for exactly the cards below — one batch call per 60 routes,
+  // priced off the same rate card the booking flow quotes from.
+  const fares = items
+    ? await fetchRouteStartingFares(items.map((r) => r.slug))
+    : new Map<string, number>();
 
   return (
     <>
@@ -144,8 +150,9 @@ export default async function RoutesHubPage() {
               Cab routes from Bhubaneswar
             </h1>
             <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-3">
-              Every corridor we run, with the road distance for each. Open a route to see the
-              live fare for every vehicle type — the same numbers the booking flow quotes.
+              Every corridor we run, with the road distance and the starting fare for a one-way
+              drop. Open a route to see the live fare for every vehicle type — the same numbers
+              the booking flow quotes.
             </p>
           </div>
         </Container>
@@ -216,8 +223,12 @@ export default async function RoutesHubPage() {
                             ? `${r.vehicle_count} vehicle type${r.vehicle_count === 1 ? "" : "s"}`
                             : "Fares being set"}
                         </p>
-                        <span className="mt-auto flex items-center justify-center gap-1.5 pt-4 text-[13px] font-bold text-primary-700">
-                          See fares
+                        <span className="mt-auto flex items-center justify-between gap-2 pt-4 text-[13px] font-bold text-primary-700">
+                          <span>
+                            {fares.has(r.slug)
+                              ? formatStartingFare(fares.get(r.slug)!)
+                              : "See fares"}
+                          </span>
                           <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
                         </span>
                       </div>

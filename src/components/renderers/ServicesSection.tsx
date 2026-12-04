@@ -117,7 +117,7 @@ function linkKey(link?: string) {
 export default function ServicesSection({ variant, bg = "muted", hidden = [] }: ServicesSectionProps) {
   // The band has no visible heading any more — the cards carry the copy —
   // but the document still needs one above the card headings.
-  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Everything for Your Journey"));
+  const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Cab, Hotel & Tour Booking in Bhubaneswar"));
   const items = pick<ServiceItem[]>(variant, "items", DEFAULT).filter(
     (s) => !isHiddenHref(s.link, hidden),
   );
@@ -158,7 +158,7 @@ export default function ServicesSection({ variant, bg = "muted", hidden = [] }: 
                   {image && (
                     <Image
                       src={image}
-                      alt=""
+                      alt={headline}
                       fill
                       sizes="(max-width: 767px) 100vw, 45vw"
                       className="object-cover object-[68%_center]"

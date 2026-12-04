@@ -23,9 +23,16 @@ import {
   getLandingRefs,
   isReservedLandingSlug,
   isSafeLandingSlug,
+  type LandingPageType,
 } from "@/lib/landingIndex";
 import { toMetadata } from "@/services/seoService";
 import LandingPageView from "@/components/landing/LandingPageView";
+import {
+  getAvailability,
+  serviceVisible,
+  type ServiceKey,
+} from "@/lib/availability";
+import { cabBootstrap } from "@/lib/cabBootstrap";
 
 export const revalidate = 300;
 export const dynamicParams = true;
@@ -33,6 +40,19 @@ export const dynamicParams = true;
 function claimable(slug: string): boolean {
   return isSafeLandingSlug(slug) && !isReservedLandingSlug(slug);
 }
+
+/** Vertical-owned landing pages 404 with their vertical, exactly like
+ *  /hotels and /tours do — a published CITY_HOTELS page must not survive the
+ *  hotel service being switched off. */
+const PAGE_TYPE_SERVICE: Partial<Record<LandingPageType, ServiceKey>> = {
+  CITY_CABS: "CAB",
+  CITY_CAR_RENTAL: "CAB",
+  PLACE_CABS: "CAB",
+  CITY_HOTELS: "HOTEL",
+  STATE_HOTELS: "HOTEL",
+  CITY_TOURS: "TOUR",
+  STATE_TOURS: "TOUR",
+};
 
 export async function generateStaticParams() {
   const refs = await getLandingRefs();
@@ -48,8 +68,10 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   if (!claimable(slug)) return {};
-  const data = await getLandingBundle(slug);
+  const [data, av] = await Promise.all([getLandingBundle(slug), getAvailability()]);
   if (!data) return {};
+  const service = data.page_type ? PAGE_TYPE_SERVICE[data.page_type] : undefined;
+  if (service && !serviceVisible(av, service)) return {};
   return toMetadata(
     {
       title: data.seo.title,
@@ -68,7 +90,27 @@ export default async function LandingPage({
 }) {
   const { slug } = await params;
   if (!claimable(slug)) notFound();
-  const data = await getLandingBundle(slug);
+  const [data, av] = await Promise.all([getLandingBundle(slug), getAvailability()]);
   if (!data) notFound();
-  return <LandingPageView data={data} />;
+  const service = data.page_type ? PAGE_TYPE_SERVICE[data.page_type] : undefined;
+  if (service && !serviceVisible(av, service)) notFound();
+  // The hub and the car-rental page open with a booking form instead of a CTA
+  // that sends the visitor elsewhere. Both prefill the city as pickup; the
+  // form's trip type is chosen per page so a car-rental visitor starts on the
+  // daily (with-driver) product, not a point-to-point local trip.
+  const showCabSearch =
+    (data.page_type === "CITY_HUB" ||
+      data.page_type === "CITY_CAR_RENTAL") &&
+    serviceVisible(av, "CAB");
+  // Pills and selected city come from these feeds so the first paint is the
+  // real widget, not "Loading trip types…".
+  const cab = showCabSearch ? await cabBootstrap() : null;
+  return (
+    <LandingPageView
+      data={data}
+      showCabSearch={showCabSearch}
+      initialTripTypes={cab?.tripTypes}
+      initialCities={cab?.cities}
+    />
+  );
 }

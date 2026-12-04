@@ -30,7 +30,7 @@ export default async function CtaSection({ variant, bg = "white", pad = "lg", ca
   // below the headline — which is why the band read as three screens tall.
   const roomy = cardSize ? cardSize === "roomy" : pad === "home";
   const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Ready for your next journey?"));
-  const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Book cabs, hotels and tours with upfront, GST-inclusive pricing."));
+  const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Book cabs, hotels and tours with upfront pricing, taxes shown before you pay."));
   // Backend sends flat cta_text + cta_link — compose object
   const ctaText = pick<string>(variant, "cta_text", "Start Booking");
   const ctaLink = pick<string>(variant, "cta_link", "/cabs");

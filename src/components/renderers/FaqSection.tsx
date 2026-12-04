@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   ChevronDown,
   HelpCircle,
@@ -79,7 +79,6 @@ export default function FaqSection({ variant, bg = "muted" }: FaqSectionProps) {
   }
   const categories = Array.from(groups.keys());
   const current = activeCat && groups.has(activeCat) ? activeCat : categories[0];
-  const visible = groups.get(current) ?? [];
   const showRail = categories.length > 1;
 
   return (
@@ -148,8 +147,14 @@ export default function FaqSection({ variant, bg = "muted" }: FaqSectionProps) {
             </nav>
           )}
 
-          <div className="space-y-2">
-            {visible.map((faq) => {
+          {/* Every category is rendered, not just the selected one. The rail
+              switches which group is visible, but all questions and answers
+              stay in the DOM so a crawler sees the complete FAQ (an FAQ tab
+              that mounts its text on click is invisible to Google). */}
+          <div>
+            {Array.from(groups.entries()).map(([cat, list]) => (
+              <div key={cat} hidden={cat !== current} className="space-y-2">
+                {list.map((faq) => {
               const isOpen = openQ === faq.question;
               return (
                 <div
@@ -174,25 +179,24 @@ export default function FaqSection({ variant, bg = "muted" }: FaqSectionProps) {
                       aria-hidden
                     />
                   </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <motion.div
-                        key="answer"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                        className="overflow-hidden"
-                      >
-                        <div className="border-t border-ink-7/70 px-3.5 pb-3 pt-2 text-[12.5px] leading-relaxed text-ink-3">
-                          {faq.answer}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {/* Always mounted: the closed answer collapses to height 0
+                      but its text stays in the HTML. */}
+                  <motion.div
+                    initial={false}
+                    animate={{ height: isOpen ? "auto" : 0, opacity: isOpen ? 1 : 0 }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                    aria-hidden={!isOpen}
+                  >
+                    <div className="border-t border-ink-7/70 px-3.5 pb-3 pt-2 text-[12.5px] leading-relaxed text-ink-3">
+                      {faq.answer}
+                    </div>
+                  </motion.div>
                 </div>
               );
-            })}
+                })}
+              </div>
+            ))}
           </div>
 
           {/* Artwork closes the row on wide screens; multiply drops its white
@@ -200,7 +204,7 @@ export default function FaqSection({ variant, bg = "muted" }: FaqSectionProps) {
           <div aria-hidden className="relative hidden h-[232px] w-[196px] self-center xl:block">
             <Image
               src={ART}
-              alt=""
+              alt="Illustration of an Odisha road trip"
               fill
               sizes="196px"
               className="object-cover object-[84%_30%] mix-blend-multiply"

@@ -12,6 +12,8 @@ import JsonLd, {
 import { fetchCabCities, pickCabCity, type CabCityRow } from "@/lib/cabCity";
 import { citySlug } from "@/lib/citySlug";
 import { fetchCabPriceList } from "@/lib/cabPrices";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
+import { priceListTaxNote } from "@/lib/taxConfig";
 import CabCitySwitcher from "@/components/sections/CabCitySwitcher";
 import CabRateTable from "@/components/sections/CabRateTable";
 import { getAvailability, serviceVisible } from "@/lib/availability";
@@ -61,8 +63,8 @@ const RENTAL_META: Record<
     bookTripType: "OUTSTATION",
   },
   DAILY: {
-    label: "Cab Rent",
-    title: "Cab rent — daily packages",
+    label: "Cab Rent (With Driver)",
+    title: "Cab rent with driver — daily packages",
     blurb:
       "A car with driver for a duration, not a route: 12 hours and 100 km per day, night halt included. The clock starts when the car is handed over.",
     Icon: CalendarClock,
@@ -91,7 +93,10 @@ export default async function CabPricesView({
 
   const city: CabCityRow | null = requestedCity(cities, cityParam) ?? pickCabCity(cities);
 
-  const priceList = city ? await fetchCabPriceList(city.id) : null;
+  const [priceList, taxConfig] = await Promise.all([
+    city ? fetchCabPriceList(city.id) : Promise.resolve(null),
+    fetchTaxConfig(),
+  ]);
   const classes = priceList?.classes ?? [];
 
   // Only the rental types this city actually sells, in the card's own order.
@@ -257,11 +262,11 @@ export default async function CabPricesView({
               <div className="mt-4 flex flex-wrap items-start gap-2 text-[11.5px] leading-relaxed text-ink-4">
                 <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <p className="max-w-3xl">
-                  Prices are pre-tax and per vehicle, not per passenger. Toll,
-                  parking and night charges are included only where the row says
-                  so; anything not included is billed at the rate shown. A trip
-                  priced on the standard card is not a city rate — the class says
-                  &ldquo;Standard card&rdquo; when the platform sheet applies.
+                  {priceListTaxNote(taxConfig)} Toll, parking and night charges
+                  are included only where the row says so; anything not included
+                  is billed at the rate shown. A trip priced on the standard card
+                  is not a city rate — the class says &ldquo;Standard card&rdquo;
+                  when the platform sheet applies.
                 </p>
               </div>
             </Container>

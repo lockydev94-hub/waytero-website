@@ -13,6 +13,33 @@
 
 export const BRAND = {
   name: "WayTero",
+  /**
+   * The registered entity. Google's Organization parser reads `legalName` and
+   * `alternateName` to decide which strings point at the same business, so the
+   * legal spelling lives here rather than being retyped in JSON-LD.
+   */
+  legalName: "WayTero Travel Technologies Pvt Ltd",
+  /**
+   * ── Name variants (READ BEFORE "FIXING" THE SPELLING) ──────────────────
+   * "WayTero" stays the canonical, visible name because it is the domain
+   * (waytero.com), the logo lockup and the social handles (@WayTero,
+   * waytero.official, facebook.com/WayTero). The brand is also written
+   * "Way Tero" — that is the Google Business Profile name ("Way Tero
+   * Travels") and the YouTube channel — and customers type it that way.
+   *
+   * Renaming the site to two words would break the strongest signal the
+   * domain has (an exact-name match) without fixing the actual problem,
+   * which is that Google cannot tell these spellings are one business. So
+   * every variant is declared as an alias instead: one entity, many names.
+   * Used by the root Organization/WebSite JSON-LD, metadata keywords and the
+   * footer "also known as" line.
+   */
+  // Only spellings that actually exist in the world are listed. Google's
+  // guidance is that alternateName names the same entity — padding it with
+  // guessed permutations adds nothing and reads as stuffing.
+  aliases: ["Way Tero", "Way Tero Travels", "WayTero Travels"],
+  /** Plain-language alias line for crawlable body copy (footer, /about). */
+  knownAs: "WayTero — also written Way Tero (Way Tero Travels)",
   tagline: "Explore More. Travel Better.",
   website: "waytero.com",
   // ── Service area (owner rule) ─────────────────────────────────────────

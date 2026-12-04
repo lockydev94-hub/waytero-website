@@ -19,7 +19,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Building2,
@@ -54,8 +54,17 @@ function statValue(s: LandingStat): string {
   return raw;
 }
 
-export default function LandingHero({ data }: { data: LandingBundle }) {
+export default function LandingHero({
+  data,
+  searchCard,
+}: {
+  data: LandingBundle;
+  /** A booking form (city hubs pre-fill the cab search) rendered inside the
+   *  hero band, so the page's primary action is on the first screen. */
+  searchCard?: ReactNode;
+}) {
   const { hero, cta, stats, page_type, service_type, scope } = data;
+  const withSearch = Boolean(searchCard);
   const reduced = usePrefersReducedMotion();
   const [isLg, setIsLg] = useState(false);
 
@@ -81,7 +90,7 @@ export default function LandingHero({ data }: { data: LandingBundle }) {
       )}
       <Image
         src={hero.image_url!}
-        alt={hero.alt_text ?? `${scope.display_name} on WayTero`}
+        alt={hero.alt_text || `${scope.display_name} on WayTero`}
         fill
         priority
         sizes="100vw"
@@ -130,9 +139,15 @@ export default function LandingHero({ data }: { data: LandingBundle }) {
 
       <Container
         size="xl"
-        className={`flex min-h-[380px] flex-col justify-end pb-10 sm:pb-14 lg:h-[560px] lg:min-h-0 lg:justify-center lg:pb-0 ${
-          hasPhoto ? "h-[68svh] text-white sm:h-[74svh]" : "py-16 text-ink lg:py-0"
-        }`}
+        className={
+          withSearch
+            ? `flex min-h-[380px] flex-col justify-center py-10 sm:py-12 lg:min-h-[560px] lg:py-14 ${
+                hasPhoto ? "text-white" : "text-ink"
+              }`
+            : `flex min-h-[380px] flex-col justify-end pb-10 sm:pb-14 lg:h-[560px] lg:min-h-0 lg:justify-center lg:pb-0 ${
+                hasPhoto ? "h-[68svh] text-white sm:h-[74svh]" : "py-16 text-ink lg:py-0"
+              }`
+        }
       >
         <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
           {/* Copy — 7/12 on lg, full width below */}
@@ -181,7 +196,9 @@ export default function LandingHero({ data }: { data: LandingBundle }) {
               </MotionFadeIn>
             )}
 
-            {(cta.text || cta.text2) && (
+            {/* With the booking card on the page the cabs CTA is a duplicate
+                button that scrolls nowhere — the form is the action. */}
+            {!withSearch && (cta.text || cta.text2) && (
               <MotionFadeIn delay={0.32}>
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   {cta.text && cta.link && (
@@ -255,9 +272,15 @@ export default function LandingHero({ data }: { data: LandingBundle }) {
                   </dl>
                   {data.prices.cab_from != null && (
                     <p className="mt-4 border-t border-current/10 pt-3 text-[11px] opacity-70">
-                      Cab packages from ₹
-                      {Math.round(data.prices.cab_from).toLocaleString("en-IN")},
-                      GST extra
+                      {page_type === "CITY_CAR_RENTAL"
+                        ? "Car rental packages from ₹"
+                        : "Cab packages from ₹"}
+                      {Math.round(data.prices.cab_from).toLocaleString("en-IN")}
+                      {data.gst.enabled
+                        ? data.gst.rate_pct != null
+                          ? `, GST ${data.gst.rate_pct}% extra`
+                          : ", GST extra"
+                        : ""}
                     </p>
                   )}
                 </div>
@@ -265,6 +288,16 @@ export default function LandingHero({ data }: { data: LandingBundle }) {
             </div>
           )}
         </div>
+
+        {/* The booking card sits inside the hero band: on a city hub this is
+            the page's primary action, not a section further down. */}
+        {withSearch && (
+          <MotionFadeIn delay={0.2}>
+            <div className="mt-8 rounded-3xl border border-ink-7 bg-white p-4 text-ink shadow-[0_30px_80px_-40px_rgba(11,27,59,0.45)] sm:p-5 lg:mt-10">
+              {searchCard}
+            </div>
+          </MotionFadeIn>
+        )}
       </Container>
     </section>
   );

@@ -40,7 +40,7 @@ export default function LandingHighlights({
                   {h.icon_url ? (
                     <Image
                       src={h.icon_url}
-                      alt=""
+                      alt={h.title}
                       width={40}
                       height={40}
                       className="h-10 w-10 rounded-xl object-cover"

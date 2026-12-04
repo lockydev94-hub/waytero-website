@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { cabService, type CouponApplyOut } from "@/services/cabService";
 import { COUPON_FUNDING_LABELS } from "@/services/cabService";
+import TermsAcceptGate, { conditionLines } from "./TermsAcceptGate";
 
 const INR = (n: number | string) =>
   `₹${Number(n).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -50,6 +51,8 @@ export interface TourBookingReviewModalProps {
   initialCoupon?: string;
   /** Offer title carried from the offer page — display-only context chip. */
   offerTitle?: string;
+  /** The package's `terms_and_conditions`, one condition per line. */
+  terms?: string | null;
   onConfirm: (opts: { traveller_name: string; traveller_mobile?: string; coupon_code?: string }) => Promise<void> | void;
 }
 
@@ -68,6 +71,7 @@ export default function TourBookingReviewModal({
   submitting,
   initialCoupon,
   offerTitle,
+  terms,
   onConfirm,
 }: TourBookingReviewModalProps) {
   const [travellerName, setTravellerName] = useState("");
@@ -77,12 +81,16 @@ export default function TourBookingReviewModal({
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const [couponResult, setCouponResult] = useState<CouponApplyOut | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const conditionList = conditionLines(terms);
 
   const couponRequest = useRef(0);
   const bookingKey = JSON.stringify([packageId, startDate, pax, quote?.total_amount]);
   useEffect(() => {
     if (open) {
       setTravellerError(null);
+    } else {
+      setTermsAccepted(false);
     }
   }, [open]);
   // A changed trip invalidates both the preview and any in-flight response.
@@ -155,6 +163,10 @@ export default function TourBookingReviewModal({
   const handleConfirm = () => {
     if (!travellerName.trim()) {
       setTravellerError("Primary traveller name is required");
+      return;
+    }
+    if (conditionList.length > 0 && !termsAccepted) {
+      setTravellerError("Please accept the terms & conditions to continue");
       return;
     }
     onConfirm({
@@ -344,6 +356,15 @@ export default function TourBookingReviewModal({
             </label>
           </div>
 
+          <TermsAcceptGate
+            terms={conditionList}
+            accepted={termsAccepted}
+            onAcceptedChange={(value) => {
+              setTermsAccepted(value);
+              if (value) setTravellerError(null);
+            }}
+          />
+
           <p className="flex items-start gap-1.5 text-[11px] text-ink-4">
             <AlertCircle size={12} className="mt-0.5 flex-shrink-0" />
             No payment is captured in this step. Admin confirms the itinerary and advance amount next.
@@ -359,7 +380,12 @@ export default function TourBookingReviewModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || (conditionList.length > 0 && !termsAccepted)}
+            title={
+              conditionList.length > 0 && !termsAccepted
+                ? "Accept the terms & conditions first"
+                : undefined
+            }
             className="px-6 h-11 rounded-xl bg-gradient-to-br from-primary-600 to-primary-700 text-white text-sm font-bold inline-flex items-center gap-2 shadow-sm disabled:opacity-50"
           >
             {submitting ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}

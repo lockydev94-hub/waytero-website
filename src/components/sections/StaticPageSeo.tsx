@@ -13,6 +13,11 @@
  */
 import JsonLd, { breadcrumbList, webPageSchema } from "./JsonLd";
 import { getSiteSeoMap } from "@/services/seoService";
+import {
+  getAvailability,
+  hiddenServices,
+  stripHiddenServiceCopy,
+} from "@/lib/availability";
 
 type WebPageType = "WebPage" | "CollectionPage" | "AboutPage" | "ContactPage" | "FAQPage";
 
@@ -35,8 +40,11 @@ export default async function StaticPageSeo({
 }) {
   let description = "";
   try {
-    const pages = await getSiteSeoMap();
-    description = (pages[pageKey.replace(/-/g, "_")]?.description ?? "").trim();
+    const [pages, av] = await Promise.all([getSiteSeoMap(), getAvailability()]);
+    description = stripHiddenServiceCopy(
+      (pages[pageKey.replace(/-/g, "_")]?.description ?? "").trim(),
+      hiddenServices(av),
+    );
   } catch {
     // A schema lookup must never break the page — the name alone still parses.
   }

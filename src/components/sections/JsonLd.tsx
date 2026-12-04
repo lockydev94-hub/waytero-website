@@ -108,6 +108,8 @@ export function serviceSchema(opts: {
   serviceType: string;
   areaType?: "City" | "State" | "Country" | "Place";
   offer?: { lowPrice: number; offerCount: number } | null;
+  rating?: { value: number; count: number } | null;
+  reviews?: GuestReview[] | null;
 }) {
   const offer = opts.offer
     ? {
@@ -133,7 +135,52 @@ export function serviceSchema(opts: {
     },
     provider: { "@id": `${appUrl()}/#organization` },
     ...(offer ? { offers: offer } : {}),
+    ...(opts.rating && opts.rating.count > 0
+      ? { aggregateRating: ratingNode(opts.rating.value, opts.rating.count) }
+      : {}),
+    ...(opts.reviews?.length
+      ? { review: reviewNodes(opts.reviews) }
+      : {}),
   };
+}
+
+/** One approved guest review, as the public reviews endpoint returns it. */
+export interface GuestReview {
+  author: string;
+  rating: number;
+  text: string;
+  date: string;
+}
+
+/**
+ * AggregateRating for a nested entity (no @context — it inherits the host
+ * node). Callers must only pass a value and count that came from real
+ * approved reviews; there is no default rating.
+ */
+export function ratingNode(value: number, count: number) {
+  return {
+    "@type": "AggregateRating",
+    ratingValue: value,
+    reviewCount: count,
+    bestRating: 5,
+    worstRating: 1,
+  };
+}
+
+/** Review nodes built only from published, admin-approved guest feedback. */
+export function reviewNodes(items: GuestReview[]) {
+  return items.map((r) => ({
+    "@type": "Review",
+    author: { "@type": "Person", name: r.author },
+    datePublished: r.date,
+    reviewRating: {
+      "@type": "Rating",
+      ratingValue: r.rating,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    reviewBody: r.text,
+  }));
 }
 
 /**

@@ -396,7 +396,7 @@ const toc = useMemo(() => extractToc(post?.content), [post?.content]);
                 {post.author_avatar_url ? (
                   <Image
                     src={post.author_avatar_url}
-                    alt=""
+                    alt={post.author_name}
                     width={24}
                     height={24}
                     className="h-6 w-6 rounded-full object-cover ring-2 ring-primary-100"
@@ -465,7 +465,7 @@ const toc = useMemo(() => extractToc(post?.content), [post?.content]);
                     {post.author_avatar_url ? (
                       <Image
                         src={post.author_avatar_url}
-                        alt=""
+                        alt={post.author_name}
                         width={64}
                         height={64}
                         className="h-16 w-16 rounded-full object-cover ring-2 ring-primary-100 shadow-wt-sm shrink-0"

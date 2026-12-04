@@ -105,7 +105,7 @@ export default function OffersSection({ variant, bg = "white", offers, hidden = 
                     <>
                       <Image
                         src={offer.image_url}
-                        alt=""
+                        alt={offer.title}
                         aria-hidden
                         fill
                         sizes="340px"

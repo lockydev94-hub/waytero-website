@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   Car, Plane, MapPin, ArrowRight, Repeat2, ShieldCheck, Wallet, Clock,
   Search, ListChecks, BadgeCheck, Route,
@@ -13,6 +13,8 @@ import {
   rentalTypeForTrip,
   type CabPriceClass,
 } from "@/lib/cabPrices";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
+import { tripFareTaxNote, visibleFaqs } from "@/lib/taxConfig";
 import { MotionFadeIn, MotionStagger, MotionStaggerItem } from "@/components/ui";
 import PageFaq, { type FaqItem } from "@/components/sections/PageFaq";
 import JsonLd, {
@@ -28,6 +30,7 @@ import { getAvailability, serviceVisible } from "@/lib/availability";
 import { cabPricesPath } from "@/lib/cityRoutes";
 import { getLandingRefs } from "@/lib/landingIndex";
 import { BRAND } from "@/lib/brand";
+import { categorySlug } from "@/lib/cabFleet";
 
 // ============================================================
 // /cabs/[trip] — DB-driven cab trip-type landing pages.
@@ -187,6 +190,7 @@ async function loadTripPage(code: string) {
   }
 
   return {
+    activeCodes: tripTypes.map((t) => t.code),
     cities,
     rows,
     cityName: priceList?.city_name ?? city?.name ?? null,
@@ -194,6 +198,7 @@ async function loadTripPage(code: string) {
     classes,
     rentalType,
     hasCard,
+    tax: await fetchTaxConfig(),
   };
 }
 
@@ -282,7 +287,7 @@ const TRIP_FAQS: Record<string, FaqItem[]> = {
   ],
   OUTSTATION: [
     { question: "What does outstation fare include?", answer: "An outstation package: included hours and kilometres, the driver allowance, and the extra-km rate for distance beyond the package. Night charges and tolls (where applicable) are shown separately in your quote before booking." },
-    { question: "Is GST included in the shown fare?", answer: "The quoted fare is pre-tax. GST is added at trip close and itemised on your invoice — the estimate you see is always honest about this." },
+    { question: "Is GST included in the shown fare?", answer: "The quoted fare is pre-tax. Any GST the platform charges is added at trip close and itemised on your invoice — the estimate you see is always honest about this." },
     { question: "Can I book a one-way outstation drop?", answer: "Yes — one-way pricing is the whole point of WayTero outstation cabs. Choose One Way in the booking form and pay only for your leg." },
     { question: "How do I track my outstation trip?", answer: "Open the Track page with your booking number. Once a driver is assigned it shows the status, the driver's name and contact and the vehicle — there is no live map." },
   ],
@@ -311,8 +316,14 @@ export default async function CabTripPage({
   if (!meta) notFound();
 
   const data = await loadTripPage(code);
-  if (!data) notFound(); // no active pricing rules → nothing to sell yet
-  const { cities, rows, cityName, classes, rentalType, hasCard } = data;
+  if (!data) {
+    // ONE_WAY is sold as part of OUTSTATION in the fare engine (the DB has no
+    // separate ONE_WAY trip type), so /cabs/one-way must not 404 — old links
+    // and search results point here. Send them to the page that prices it.
+    if (code === "ONE_WAY") permanentRedirect("/cabs/outstation");
+    notFound(); // no active pricing rules → nothing to sell yet
+  }
+  const { activeCodes, cities, rows, cityName, classes, rentalType, hasCard, tax } = data;
   // A city with a published CITY_CABS page gets that editorial URL; the rest
   // fall back to the filtered booking form using a readable slug, never an id.
   const refs = await getLandingRefs();
@@ -324,7 +335,8 @@ export default async function CabTripPage({
 
   const Icon = meta.Icon;
 
-  const faqs = TRIP_FAQS[code] ?? [];
+  // Tax FAQs only exist while the platform actually charges tax.
+  const faqs = visibleFaqs(TRIP_FAQS[code] ?? [], tax);
 
   // FAQPage + Service + BreadcrumbList + WebPage — prerendered into the
   // initial HTML so the trip page is understood as a bookable service, not
@@ -441,9 +453,9 @@ export default async function CabTripPage({
               tripType={code}
             />
             <p className="mt-3 text-xs leading-relaxed text-ink-4">
-              Prices exclude GST and tolls unless a row says otherwise. Extra
-              kilometres and hours beyond the package are billed at the rates
-              above; a night pickup adds the night charge the fare rules define.{" "}
+              {tripFareTaxNote(tax)} Extra kilometres and hours beyond the
+              package are billed at the rates above; a night pickup adds the
+              night charge the fare rules define.{" "}
               {rentalType === "LOCAL" && code !== "LOCAL"
                 ? "Airport transfers are priced as a same-city local package. "
                 : ""}
@@ -489,7 +501,12 @@ export default async function CabTripPage({
                   {rows.map((r) => (
                     <tr key={r.vehicle_category_id} className="border-b border-ink-8 last:border-0">
                       <td className="px-5 py-3.5 font-bold text-ink">
-                        {enumLabel(r.vehicle_category)}
+                        <Link
+                          href={`/cabs/cars/category/${categorySlug(enumLabel(r.vehicle_category))}`}
+                          className="transition-colors hover:text-primary-600 hover:underline"
+                        >
+                          {enumLabel(r.vehicle_category)}
+                        </Link>
                         {r.source === "default" ? "*" : ""}
                       </td>
                       <td className="px-5 py-3.5 text-ink-3">{r.seats ?? "—"}</td>
@@ -505,7 +522,7 @@ export default async function CabTripPage({
               </table>
             </div>
             <p className="mt-3 text-xs text-ink-4">
-              Fares exclude GST and tolls where applicable.{" "}
+              {tripFareTaxNote(tax)}{" "}
               {rows.some((r) => r.source === "default")
                 ? "Rows marked * follow platform-standard pricing — this city has no custom rule yet. "
                 : ""}
@@ -582,7 +599,10 @@ export default async function CabTripPage({
           <SectionHeader eyebrow="More ways to ride" title="Other cab booking types" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(TRIP_META)
-              .filter(([c]) => c !== code)
+              // Only link trip types the fare engine actually sells right now.
+              // The hard-coded list outlived the DB: ONE_WAY has no active
+              // pricing rule, so every trip page linked a 404.
+              .filter(([c]) => c !== code && activeCodes.includes(c))
               .map(([c, m]) => (
                 <Link
                   key={c}

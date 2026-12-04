@@ -4,6 +4,12 @@
  * TourCard — Reusable tour package card used on the listing page
  * and the related-tours strip on the detail page.
  *
+ * The primary image is the poster the admin uploads (cropped 3:2 / 1200×800,
+ * with the package's own title printed inside it), so the card uses that exact
+ * ratio and puts every label underneath. Nothing is overlaid on the artwork:
+ * an earlier version stacked a type badge on the top-left and a duration pill
+ * on the bottom-left, both of which sat on top of the poster's own text.
+ *
  * Doc Ref: BRD_PART_5_TOUR_PACKAGE_MANAGEMENT §6
  */
 
@@ -34,10 +40,10 @@ export default function TourCard({ tour }: { tour: PublicTourPackage }) {
   return (
     <Link
       href={`/tours/${tour.slug}`}
-      className="group block overflow-hidden rounded-3xl bg-white shadow-wt transition-all hover:-translate-y-1 hover:shadow-wt-lg"
+      className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white shadow-wt transition-all hover:-translate-y-1 hover:shadow-wt-lg"
     >
-      {/* Hero image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-ink-9">
+      {/* Poster — 3:2, the admin's tour crop. No overlays. */}
+      <div className="relative aspect-[3/2] shrink-0 overflow-hidden bg-ink-9">
         {hero ? (
           <Image
             src={hero}
@@ -51,33 +57,11 @@ export default function TourCard({ tour }: { tour: PublicTourPackage }) {
             <MapPin className="h-12 w-12 text-white/30" />
           </div>
         )}
-
-        {/* Top-left badges */}
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {tour.package_type && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-wt-primary">
-              <Tag className="h-3 w-3" /> {typeLabel}
-            </span>
-          )}
-        </div>
-
-        {/* Bottom-left duration */}
-        <div className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
-          <Clock3 className="h-3 w-3 text-accent-300" />
-          {tour.duration_days}D / {tour.duration_nights}N
-        </div>
-
-        {tour.partner_name && (
-          <div className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-ink shadow">
-            <Sparkles className="h-3 w-3 text-accent-500" />
-            {tour.partner_name.length > 16 ? tour.partner_name.slice(0, 16) + "…" : tour.partner_name}
-          </div>
-        )}
       </div>
 
       {/* Content */}
-      <div className="p-4">
-        <h3 className="line-clamp-1 text-base font-extrabold text-ink group-hover:text-primary-600 transition-colors">
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="text-base font-extrabold leading-snug text-ink transition-colors group-hover:text-primary-600">
           {tour.package_name}
         </h3>
 
@@ -93,12 +77,36 @@ export default function TourCard({ tour }: { tour: PublicTourPackage }) {
         </div>
 
         {tour.short_description && (
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-3">
+          <p className="mt-2 text-xs leading-relaxed text-ink-3">
             {tour.short_description}
           </p>
         )}
 
-        <div className="mt-3 flex items-end justify-between gap-2 border-t border-ink-7 pt-3">
+        {/* Labels moved off the poster: they wrap here, and a long partner
+            name truncates instead of colliding with the type badge. */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {tour.package_type && (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-primary-700">
+              <Tag className="h-3 w-3 shrink-0" />
+              <span className="truncate">{typeLabel}</span>
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 rounded-full bg-ink-9 px-2.5 py-1 text-[10px] font-bold text-ink-2">
+            <Clock3 className="h-3 w-3 text-accent-500" />
+            {tour.duration_days}D / {tour.duration_nights}N
+          </span>
+          {tour.partner_name && (
+            <span
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-ink-3 ring-1 ring-ink-7"
+              title={tour.partner_name}
+            >
+              <Sparkles className="h-3 w-3 shrink-0 text-accent-500" />
+              <span className="truncate">{tour.partner_name}</span>
+            </span>
+          )}
+        </div>
+
+        <div className="mt-auto flex items-end justify-between gap-2 border-t border-ink-7 pt-3">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-wider text-ink-4">Starting from</div>
             <div className="whitespace-nowrap text-lg font-black text-ink">
@@ -106,7 +114,7 @@ export default function TourCard({ tour }: { tour: PublicTourPackage }) {
               <span className="ml-1 text-xs font-medium text-ink-4">/ package</span>
             </div>
           </div>
-          <div className="shrink-0 whitespace-nowrap rounded-full bg-primary-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-primary-700 group-hover:bg-primary-100 transition-colors">
+          <div className="shrink-0 whitespace-nowrap rounded-full bg-primary-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-primary-700 transition-colors group-hover:bg-primary-100">
             View details →
           </div>
         </div>

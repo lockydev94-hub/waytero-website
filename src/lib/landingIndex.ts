@@ -14,6 +14,7 @@ import { appUrl } from "@/services/seoService";
 export type LandingPageType =
   | "CITY_HUB"
   | "CITY_CABS"
+  | "CITY_CAR_RENTAL"
   | "CITY_HOTELS"
   | "CITY_TOURS"
   | "STATE_HOTELS"
@@ -121,6 +122,8 @@ export interface LandingVehicle {
   luggage_capacity: number | null;
   image_url: string | null;
   icon_url: string | null;
+  /** The card prices it, or the fare engine has a per-km rule for it. */
+  bookable?: boolean;
 }
 
 // A row is one rate-card package, not a per-km estimate: the city's rental

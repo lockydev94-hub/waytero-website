@@ -101,7 +101,7 @@ export default function LandingGallery({
               >
                 <Image
                   src={t.image_url}
-                  alt={t.alt_text ?? ""}
+                  alt={t.alt_text || t.caption || "WayTero travel gallery photo"}
                   fill
                   sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -166,7 +166,7 @@ export default function LandingGallery({
           >
             <img
               src={active.image_url}
-              alt={active.alt_text ?? ""}
+              alt={active.alt_text || active.caption || "WayTero travel gallery photo"}
               className="mx-auto max-h-[85vh] w-auto object-contain"
             />
             {active.caption && (

@@ -15,6 +15,12 @@ import { PAGE_BODIES } from "@/content/pageBodies";
 import type { BandTone } from "@/types/cms";
 import { pageMetadata, type SeoContent } from "@/services/seoService";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
+import {
+  getAvailability,
+  hiddenServices,
+  isHiddenHref,
+  mentionsHiddenService,
+} from "@/lib/availability";
 
 const META_FALLBACK: SeoContent = {
   title: "Support — WayTero",
@@ -89,21 +95,23 @@ const ROUTES = [
   },
 ];
 
-function SupportRoutes() {
+async function SupportRoutes() {
+  const hidden = hiddenServices(await getAvailability());
+  const routes = ROUTES.filter((route) => !isHiddenHref(route.href, hidden));
   return (
     <Section bg="muted" pad="tight" id="topics" overlay="dots-faint">
       <Container size="lg">
         <SectionHeader
           eyebrow="Start here"
           title="Where each question is answered"
-          subtitle="Six routes cover almost everything people contact us about. The booking number is what makes any of them fast."
+          subtitle={`${routes.length} routes cover almost everything people contact us about. The booking number is what makes any of them fast.`}
           accent="primary"
           underline
           animatedEyebrow
           scale="home"
         />
         <MotionStagger className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {ROUTES.map((c) => {
+          {routes.map((c) => {
             const Icon = c.icon;
             const glow = (c.tone === "info" ? "primary" : c.tone) as
               | "primary" | "accent" | "success" | "danger";
@@ -224,8 +232,23 @@ async function TalkToHuman({ bg }: { bg: BandTone }) {
 }
 
 export default async function SupportPage() {
-  const [state, desk] = await Promise.all([getPageBody("support"), getDesk()]);
-  const page = resolvePage(state, PAGE_BODIES.support);
+  const [state, desk, av] = await Promise.all([
+    getPageBody("support"),
+    getDesk(),
+    getAvailability(),
+  ]);
+  const body = resolvePage(state, PAGE_BODIES.support);
+  const hidden = hiddenServices(av);
+  // An answer that only exists for a switched-off vertical is not an answer
+  // this desk can give today.
+  const page = {
+    ...body,
+    faq: body.faq.filter(
+      (item) =>
+        !mentionsHiddenService(item.question, hidden) &&
+        !mentionsHiddenService(item.answer, hidden),
+    ),
+  };
 
   return (
     <>

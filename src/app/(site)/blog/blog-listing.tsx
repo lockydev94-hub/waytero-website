@@ -231,7 +231,7 @@ export default function BlogPage() {
                         {featured.author_avatar_url ? (
                           <Image
                             src={featured.author_avatar_url}
-                            alt=""
+                            alt={featured.author_name}
                             width={40}
                             height={40}
                             className="h-10 w-10 rounded-full object-cover ring-2 ring-primary-100 group-hover:ring-primary-300 transition-all"
@@ -382,7 +382,7 @@ export default function BlogPage() {
                                 {post.author_avatar_url ? (
                                   <Image
                                     src={post.author_avatar_url}
-                                    alt=""
+                                    alt={post.author_name}
                                     width={20}
                                     height={20}
                                     className="h-5 w-5 rounded-full object-cover"

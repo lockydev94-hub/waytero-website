@@ -24,6 +24,8 @@ import { notFound } from "next/navigation";
 import { resolveSeo, toMetadata, getServiceTypeSeo } from "@/services/seoService";
 import { API_BASE } from "@/lib/apiBase";
 import { getAvailability, serviceVisible } from "@/lib/availability";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
+import { visibleFaqs } from "@/lib/taxConfig";
 import type { LandingStat } from "@/lib/landingIndex";
 
 // ── Page-level SEO (SSR) — DB-driven with static fallback ────────────────
@@ -40,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const FEATURES = [
   { icon: Camera, title: "Real photos, real reviews", desc: "Gallery images from the property and guest ratings that come from posted reviews.", tone: "primary" as const },
   { icon: ShieldCheck, title: "Verified partner stays", desc: "Hotels onboarded as partners, with their room categories and prices published.", tone: "success" as const },
-  { icon: ReceiptText, title: "The total before you pay", desc: "Room, nights and taxes are itemised in the quote — no arrival-time charges.", tone: "accent" as const },
+  { icon: ReceiptText, title: "The total before you pay", desc: "Room, nights and extras are itemised in the quote — no arrival-time charges.", tone: "accent" as const },
   { icon: CalendarClock, title: "Cancellation shown up front", desc: "Each hotel sets its own refund ladder, printed on its page before you book.", tone: "info" as const },
 ];
 
@@ -110,10 +112,12 @@ export default async function HotelsPage() {
   // One round of fetches for the data-driven bands. Each is revalidated for
   // five minutes and yields null when the backend is unreachable, so a
   // stopped API hides bands instead of failing the page.
-  const [cities, search] = await Promise.all([
+  const [cities, search, tax] = await Promise.all([
     fetchJson<HotelCityLite[] | { items?: HotelCityLite[] }>(`${API_BASE}/public/hotel/cities`),
     fetchJson<{ items?: HotelLite[]; total?: number }>(`${API_BASE}/public/hotel/search?page_size=20`),
+    fetchTaxConfig(),
   ]);
+  const faqs = visibleFaqs(HOTEL_FAQS, tax);
   const cityRows = (Array.isArray(cities) ? cities : cities?.items ?? []).filter(
     (c) => Number(c.hotel_count ?? 0) > 0,
   );
@@ -176,7 +180,7 @@ export default async function HotelsPage() {
           { name: "Hotels", path: "/hotels" },
         ])}
       />
-      <JsonLd data={faqPageSchema(HOTEL_FAQS)} />
+      <JsonLd data={faqPageSchema(faqs)} />
 
       {/* ── Hero: dark premium backdrop + glass search (same as homepage) ── */}
       <section className="relative isolate overflow-hidden text-white">
@@ -294,7 +298,7 @@ export default async function HotelsPage() {
       <HotelAmenityBand bg="white" />
 
       <PageFaq
-        faqs={HOTEL_FAQS}
+        faqs={faqs}
         eyebrow="Before you book"
         title="Hotel booking questions, answered"
         pad="tight"

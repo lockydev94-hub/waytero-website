@@ -12,6 +12,7 @@ import JsonLd, {
   breadcrumbList,
   webPageSchema,
 } from "@/components/sections/JsonLd";
+import { fetchRouteStartingFares } from "@/lib/routeFares";
 
 // ── Server data ────────────────────────────────────────────────────────────
 // GET /public/routes/{slug} returns the route plus one priced vehicle per
@@ -122,6 +123,11 @@ export default async function CabRoutePage({ params }: Props) {
   const route = await fetchRoute(slug);
   if (!route) notFound();
   const related = await fetchRelated(slug);
+  // Starting fare for each "other routes" card, batched: the pills carry the
+  // same cheapest bookable price as the hub, never a guessed one.
+  const relatedFares = Object.fromEntries(
+    await fetchRouteStartingFares(related.map((r) => r.slug)),
+  );
 
   // Route JSON-LD: identity and coverage only. No price is published here —
   // the fare depends on the vehicle and the pickup window, and a stale
@@ -159,7 +165,7 @@ export default async function CabRoutePage({ params }: Props) {
       <JsonLd data={webPage} />
       <JsonLd data={serviceJsonLd} />
       <JsonLd data={crumbs} />
-      <RouteDetail route={route} related={related} />
+      <RouteDetail route={route} related={related} relatedFares={relatedFares} />
     </>
   );
 }

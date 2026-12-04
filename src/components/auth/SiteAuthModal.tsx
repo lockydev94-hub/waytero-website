@@ -247,7 +247,11 @@ export default function SiteAuthModal({
           <p className="mt-1 text-sm text-ink-3">{subheading}</p>
         </div>
 
-        <div className="px-5 sm:px-7 py-6 space-y-5 overflow-y-auto flex-1 overscroll-contain">
+        <div
+          className={`px-5 sm:px-7 py-6 sm:py-7 overflow-y-auto flex-1 overscroll-contain ${
+            mobileAllowed ? "space-y-5" : "flex flex-col justify-center gap-4"
+          }`}
+        >
           {error && (
             <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
               {error}
@@ -276,16 +280,6 @@ export default function SiteAuthModal({
               </button>
             </div>
           )}
-          {auth.authConfig !== null && !mobileAllowed && (
-            <div className="rounded-xl border border-primary-200 bg-primary-50/50 px-4 py-3">
-              <p className="text-sm font-semibold text-ink">Mobile sign-in unavailable</p>
-              <p className="mt-1 text-xs text-ink-3 leading-relaxed">
-                Mobile-number sign-in isn’t enabled yet. Continue with Google —
-                you’ll be asked to add a mobile number for booking updates.
-              </p>
-            </div>
-          )}
-
           {mobileAllowed && tab === "mobile" && (
             <div className="space-y-4">
               <div>
@@ -366,17 +360,14 @@ export default function SiteAuthModal({
           )}
 
           {(!mobileAllowed || tab === "email") && (
-            <div className="space-y-4">
-              <p className="text-sm text-ink-3">
-                Continue with your Google account. We don't ask for a password —
-                Google handles authentication and we receive only your name and
-                email address.
-              </p>
+            <div className={mobileAllowed ? "space-y-4" : "space-y-5 py-1"}>
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={loading}
-                className="w-full h-12 rounded-xl bg-white border border-ink-7 text-ink font-semibold text-sm inline-flex items-center justify-center gap-2 transition-all hover:bg-ink-9 disabled:opacity-60"
+                className={`w-full rounded-xl bg-white border border-ink-7 text-ink font-semibold inline-flex items-center justify-center gap-2.5 transition-all hover:border-ink-5 hover:bg-ink-9 hover:shadow-wt-sm disabled:opacity-60 ${
+                  mobileAllowed ? "h-12 text-sm" : "h-14 text-[15px]"
+                }`}
               >
                 {loading ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -385,7 +376,7 @@ export default function SiteAuthModal({
                 )}
                 Continue with Google
               </button>
-              <p className="text-xs text-ink-4 text-center">
+              <p className="text-xs text-ink-4 text-center leading-relaxed">
                 By continuing you agree to WayTero's terms of service and privacy policy.
               </p>
             </div>
@@ -443,7 +434,7 @@ function AuthImageSlider({ images }: { images: string[] }) {
         <Image
           key={src}
           src={src}
-          alt=""
+          alt={`WayTero travel photo ${i + 1}`}
           fill
           sizes="(max-width: 1024px) 100vw, 50vw"
           draggable={false}

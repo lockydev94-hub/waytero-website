@@ -19,7 +19,11 @@ import { CtaSection } from "@/components/renderers";
 import TrackStatusLegend from "@/components/sections/TrackStatusLegend";
 import TrackLookup from "./track-lookup";
 import publicCmsService from "@/services/publicCms";
-import { getAvailability, serviceVisible } from "@/lib/availability";
+import {
+  getAvailability,
+  serviceVisible,
+  visibleServicesPhrase,
+} from "@/lib/availability";
 import { BRAND, waHref } from "@/lib/brand";
 import { displayPhone, telHref } from "@/lib/supportPhone";
 
@@ -27,10 +31,10 @@ export default async function TrackPage() {
   const [profile, av] = await Promise.all([publicCmsService.getPlatformProfile(), getAvailability()]);
   const phone = displayPhone(profile.support_phone);
 
-  const cta = serviceVisible(av, "HOTEL")
-    ? { label: "Browse hotels", href: "/hotels/results" }
-    : serviceVisible(av, "CAB")
-      ? { label: "Book a cab", href: "/cabs" }
+  const cta = serviceVisible(av, "CAB")
+    ? { label: "Book a cab", href: "/cabs" }
+    : serviceVisible(av, "HOTEL")
+      ? { label: "Browse hotels", href: "/hotels/results" }
       : serviceVisible(av, "TOUR")
         ? { label: "Browse tours", href: "/tours" }
         : null;
@@ -144,7 +148,7 @@ export default async function TrackPage() {
         <CtaSection
           variant={{
             title: "Everything in order?",
-            subtitle: "When you are ready for the next trip, the same account books cabs, hotels and tours.",
+            subtitle: `When you are ready for the next trip, the same account books ${visibleServicesPhrase(av)}.`,
             cta_text: cta.label,
             cta_link: cta.href,
           }}

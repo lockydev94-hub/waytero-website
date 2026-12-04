@@ -28,7 +28,7 @@ interface FeaturedHotelsSectionProps {
 export default async function FeaturedHotelsSection({ variant, bg = "muted" }: FeaturedHotelsSectionProps) {
   const eyebrow = pick<string>(variant, "variant_tag", pick<string>(variant, "eyebrow", "Where to stay"));
   const title = pick<string>(variant, "headline", pick<string>(variant, "title", "Featured Hotels"));
-  const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Partner stays with transparent, GST-inclusive pricing."));
+  const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", "Partner stays with transparent pricing, taxes shown before you book."));
 
   let hotels: PublicHotelSearchItem[] = [];
   try {

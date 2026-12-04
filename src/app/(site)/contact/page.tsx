@@ -27,7 +27,11 @@ import PageFaq, { type FaqItem } from "@/components/sections/PageFaq";
 import JsonLd, { faqPageSchema } from "@/components/sections/JsonLd";
 import ContactFormCard from "./contact-form";
 import publicCmsService from "@/services/publicCms";
-import { getAvailability, serviceVisible } from "@/lib/availability";
+import {
+  getAvailability,
+  serviceVisible,
+  visibleServicesPhrase,
+} from "@/lib/availability";
 import { BRAND, waHref } from "@/lib/brand";
 import { displayPhone, telHref } from "@/lib/supportPhone";
 import StaticPageSeo from "@/components/sections/StaticPageSeo";
@@ -101,9 +105,11 @@ export default async function ContactPage() {
         "Yes. The track page takes your booking number and the mobile number it was booked on, and returns the current status — including the driver's name and vehicle number once a partner has accepted.",
     },
     {
-      question: "I want to list my hotel, or join with a vehicle.",
+      question: serviceVisible(av, "HOTEL")
+        ? "I want to list my hotel, or join with a vehicle."
+        : "I want to join as a cab or tour partner.",
       answer:
-        "Use the partner page rather than this form — applications are reviewed against your documents, GST where applicable and bank details, and answered within 48 hours.",
+        "Use the partner page rather than this form — applications are reviewed against your documents, business registration where applicable and bank details, and answered within 48 hours.",
     },
     {
       question: "Is there an office I can visit?",
@@ -113,10 +119,10 @@ export default async function ContactPage() {
 
   // The CTA must not point at a vertical whose pages are down. With nothing
   // live there is nothing to send the visitor to, so the band is dropped.
-  const cta = serviceVisible(av, "HOTEL")
-    ? { label: "Browse hotels", href: "/hotels/results" }
-    : serviceVisible(av, "CAB")
-      ? { label: "Book a cab", href: "/cabs" }
+  const cta = serviceVisible(av, "CAB")
+    ? { label: "Book a cab", href: "/cabs" }
+    : serviceVisible(av, "HOTEL")
+      ? { label: "Browse hotels", href: "/hotels/results" }
       : serviceVisible(av, "TOUR")
         ? { label: "Browse tours", href: "/tours" }
         : null;
@@ -311,7 +317,7 @@ export default async function ContactPage() {
         <CtaSection
           variant={{
             title: "Ready when you are",
-            subtitle: "Cabs, hotels and tours with upfront, GST-inclusive pricing — and a human on the other end if you need one.",
+            subtitle: `${visibleServicesPhrase(av).replace(/^./, (c) => c.toUpperCase())} with upfront pricing, shown before you pay — and a human on the other end if you need one.`,
             cta_text: cta.label,
             cta_link: cta.href,
           }}

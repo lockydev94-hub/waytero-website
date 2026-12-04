@@ -23,7 +23,7 @@ const WARNINGS = [
   },
   {
     icon: FileWarning,
-    title: "Records are kept for legal & tax retention",
+    title: "Records are kept for legal & accounting retention",
     desc: "As required by law, completed booking and payment records are retained in anonymised form — they will no longer be linked to you.",
   },
   {

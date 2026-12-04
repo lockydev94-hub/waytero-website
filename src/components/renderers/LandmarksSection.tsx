@@ -14,8 +14,9 @@ import type { LandingRef } from "@/lib/landingIndex";
    /places — one hop from the homepage to every pickup point we sell.
    ============================================================ */
 
-/** Enough to show the idea without pushing the rest of the page down. */
-const HOMEPAGE_LIMIT = 6;
+// Every published pickup point is rendered: each card is a crawlable link to
+// its PLACE_CABS landing page, and leaving 5 of 11 behind a click orphaned
+// them from the homepage's link graph.
 
 type Props = {
   places: LandingRef[];
@@ -31,7 +32,7 @@ function iconFor(slug: string) {
 export default function LandmarksSection({ places, bg = "white" }: Props) {
   if (places.length === 0) return null;
 
-  const shown = places.slice(0, HOMEPAGE_LIMIT);
+  const shown = places;
   const rest = places.length - shown.length;
 
   return (

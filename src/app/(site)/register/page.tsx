@@ -15,11 +15,15 @@ export default function RegisterPage() {
   const router = useRouter();
 
   return (
-    <SiteAuthModal
-      open
-      onClose={() => router.replace("/")}
-      heading="Create your account"
-      subheading="Sign in or sign up — your account is created automatically on first login."
-    />
+    <>
+      {/* Noindex hand-off page: a heading keeps the document parseable. */}
+      <h1 className="sr-only">Create your WayTero account</h1>
+      <SiteAuthModal
+        open
+        onClose={() => router.replace("/")}
+        heading="Create your account"
+        subheading="Sign in or sign up — your account is created automatically on first login."
+      />
+    </>
   );
 }

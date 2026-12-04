@@ -8,6 +8,16 @@ export interface PublicTourPackage {
   inclusions: Array<{ text: string }>; exclusions: Array<{ text: string }>;
   pricing: Array<{ persons_count: number; package_price: number }>;
   media: Array<{ media_url: string; is_primary: boolean; caption?: string | null }>;
+  /** Linked destination pages (migration 0119) — chips with hover cards. */
+  destinations?: Array<{
+    slug: string;
+    name: string;
+    kind: string;
+    cover_image_url: string | null;
+    cover_image_alt: string;
+    summary: string | null;
+    distance_from_bhubaneswar_km: number | null;
+  }>;
 }
 
 export interface PublicTourCity {

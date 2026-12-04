@@ -32,7 +32,7 @@ const VERTICALS_COPY: Record<ServiceKey, { icon: typeof Car; path: string; count
     icon: Car,
     path: "/cabs",
     countNoun: (n) => `${n} ${n === 1 ? "city" : "cities"} with a set fare`,
-    line: "Local, airport and outstation rides, priced by the same fare engine that bills your booking — base fare, per-km rate and GST shown up front.",
+    line: "Local, airport and outstation rides, priced by the same fare engine that bills your booking — base fare and per-km rate shown up front.",
     cta: "Book a cab",
   },
   HOTEL: {

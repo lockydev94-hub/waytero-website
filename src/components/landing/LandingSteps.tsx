@@ -10,7 +10,7 @@ import type { BandTone } from "@/types/cms";
 const STEPS: Record<string, { icon: typeof Search; title: string; text: string }[]> = {
   CAB: [
     { icon: Search, title: "Pick your route", text: "Choose a trip type and see the fare for your vehicle before you book." },
-    { icon: CreditCard, title: "Confirm upfront", text: "Base fare, per-km rate and GST are shown itemised — no surprise meters." },
+    { icon: CreditCard, title: "Confirm upfront", text: "Base fare and per-km rate are shown itemised — no surprise meters." },
     { icon: Headset, title: "Ride & relax", text: "A verified driver picks you up on time, with support a tap away." },
   ],
   HOTEL: [
@@ -25,7 +25,7 @@ const STEPS: Record<string, { icon: typeof Search; title: string; text: string }
   ],
   DEFAULT: [
     { icon: Search, title: "Search real supply", text: "Every price on WayTero comes from live partner inventory, not estimates." },
-    { icon: CreditCard, title: "Book upfront", text: "See the full total — including GST — before you commit." },
+    { icon: CreditCard, title: "Book upfront", text: "See the full total before you commit." },
     { icon: Headset, title: "Supported throughout", text: "Human help from booking to checkout, on every trip." },
   ],
 };

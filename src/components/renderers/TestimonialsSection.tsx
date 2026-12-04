@@ -4,21 +4,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Star, StarHalf, ChevronLeft, ChevronRight } from "lucide-react";
 import { Container, Section, Avatar } from "@/components/ui";
 import { pick, type BandTone } from "@/types/cms";
+import type { ReviewSummary } from "@/lib/reviews";
 
 interface TestimonialsSectionProps {
   variant: Record<string, unknown>;
   /** Homepage tone, decided by HomepageServer. Defaults to this band's
    *  own literal so every other page that uses it is unchanged. */
   bg?: BandTone;
+  /** Published guest reviews, fetched server-side from the booking database.
+   *  Null / empty means the band does not paint at all. */
+  reviews?: ReviewSummary | null;
 }
 
-interface Testimonial {
-  name: string;
-  role?: string;
-  city?: string;
-  text: string;
-  rating?: number;
-  avatar?: string;
+/** Stable date label: the reviews API sends a plain YYYY-MM-DD, pinned to
+ *  UTC so server and client render the same day. */
+function formatDate(value: string): string {
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** Five stars, with a half star when the rating has a .5 in it — the
@@ -52,10 +60,12 @@ function Stars({ rating, size = 12 }: { rating: number; size?: number }) {
  * is what makes the band read as one composition instead of a title over a
  * strip.
  *
- * Client-side only because the arrows drive the rail; the copy and the
- * reviews still come from the CMS.
+ * The reviews are real: approved booking feedback served by
+ * /public/reviews/summary, never a hand-typed CMS array. The aggregate under
+ * the heading is the mean of every approved review, not of the cards that
+ * happen to be visible. Client-side only because the arrows drive the rail.
  */
-export default function TestimonialsSection({ variant, bg = "muted" }: TestimonialsSectionProps) {
+export default function TestimonialsSection({ variant, bg = "muted", reviews }: TestimonialsSectionProps) {
   const rail = useRef<HTMLDivElement>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
@@ -64,8 +74,18 @@ export default function TestimonialsSection({ variant, bg = "muted" }: Testimoni
   // "4.8/5 across 50,000+ reviews" was never a fact the DB could back — the
   // subtitle only appears when the admin writes it, and the stars above it
   // are the mean of the reviews actually shown.
-  const subtitle = pick<string>(variant, "subheadline", pick<string>(variant, "subtitle", ""));
-  const items = pick<Testimonial[]>(variant, "testimonials", []);
+  const subtitle = pick<string>(
+    variant,
+    "subheadline",
+    pick<string>(
+      variant,
+      "subtitle",
+      reviews
+        ? `From ${reviews.total_reviews} reviewed trip${reviews.total_reviews === 1 ? "" : "s"} on WayTero.`
+        : "",
+    ),
+  );
+  const items = reviews?.items ?? [];
 
   const measure = useCallback(() => {
     const el = rail.current;
@@ -108,9 +128,9 @@ export default function TestimonialsSection({ variant, bg = "muted" }: Testimoni
     el.scrollBy({ left: dir * step, behavior: "smooth" });
   };
 
-  if (items.length === 0) return null;
+  if (!reviews || items.length === 0) return null;
 
-  const average = items.reduce((sum, t) => sum + (t.rating ?? 5), 0) / items.length;
+  const average = reviews.average_rating;
 
   return (
     <Section bg={bg} id="testimonials" pad="none" className="relative overflow-hidden pt-7 pb-8 lg:pt-8 lg:pb-10">
@@ -165,17 +185,17 @@ export default function TestimonialsSection({ variant, bg = "muted" }: Testimoni
           >
             {items.map((t, idx) => (
               <article
-                key={`${t.name}-${idx}`}
+                key={`${t.author}-${t.date}-${idx}`}
                 className="flex w-[82%] min-w-[250px] shrink-0 snap-start flex-col rounded-xl bg-white p-4 shadow-[0_6px_20px_-12px_rgba(16,24,40,0.30)] ring-1 ring-black/[0.03] sm:w-[calc((100%_-_16px)/2)] xl:w-[calc((100%_-_32px)/3)]"
               >
-                <Stars rating={t.rating ?? 5} size={13} />
+                <Stars rating={t.rating} size={13} />
                 <p className="mt-2 text-[12.5px] leading-relaxed text-ink-3">&ldquo;{t.text}&rdquo;</p>
                 <div className="mt-auto flex items-center gap-2.5 pt-4">
-                  <Avatar name={t.name} src={t.avatar} size="sm" />
+                  <Avatar name={t.author} size="sm" />
                   <div className="min-w-0">
-                    <div className="truncate text-[12.5px] font-bold text-ink">{t.name}</div>
+                    <div className="truncate text-[12.5px] font-bold text-ink">{t.author}</div>
                     <div className="truncate text-[11px] text-ink-4">
-                      {[t.city, t.role].filter(Boolean).join(" · ")}
+                      {[t.city, formatDate(t.date)].filter(Boolean).join(" · ")}
                     </div>
                   </div>
                 </div>

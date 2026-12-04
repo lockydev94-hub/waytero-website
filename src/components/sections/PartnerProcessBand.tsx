@@ -28,7 +28,7 @@ const STEPS = [
   {
     icon: ShieldCheck,
     title: "Documents",
-    desc: "KYC documents, a bank account and — for company partners — GST details, uploaded in the portal. Each one is verified before it counts, starting from PENDING.",
+    desc: "KYC documents, a bank account and — for company partners — business registration details, uploaded in the portal. Each one is verified before it counts, starting from PENDING.",
   },
   {
     icon: Wallet,

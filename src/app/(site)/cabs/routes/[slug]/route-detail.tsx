@@ -19,6 +19,11 @@ import {
 } from "lucide-react";
 import { Container, Section, Badge } from "@/components/ui";
 import { MotionStagger, MotionStaggerItem, MotionGlow } from "@/components/ui";
+import CabRateTable from "@/components/sections/CabRateTable";
+import { fetchCabPriceList, rentalTypeForTrip } from "@/lib/cabPrices";
+import { fetchTaxConfig } from "@/lib/taxConfig.server";
+import { routeTaxNote } from "@/lib/taxConfig";
+import { categorySlug } from "@/lib/cabFleet";
 
 export interface RouteVehicle {
   vehicle_category_id: number;
@@ -78,14 +83,33 @@ const money = (v: number | string | null | undefined) =>
 
 const km = (v: number | string | null | undefined) => Number(v ?? 0).toFixed(0);
 
-export default function RouteDetail({
+export default async function RouteDetail({
   route,
   related,
+  relatedFares = {},
 }: {
   route: PublicRoute;
   related: RelatedRoute[];
+  // slug → cheapest bookable fare, batch-priced by the page. A route with no
+  // bookable vehicle is absent and its pill shows distance only.
+  relatedFares?: Record<string, number>;
 }) {
   const actualKm = Number(route.distance_km);
+
+  // The category price table below is the same one the trip landing pages
+  // render: the city's published card, filtered to the product this route is
+  // sold as. It lists every class the card prices, not only the classes the
+  // admin linked to this corridor.
+  const [priceList, taxConfig] = await Promise.all([
+    fetchCabPriceList(route.pricing_city_id),
+    fetchTaxConfig(),
+  ]);
+  const rentalType = rentalTypeForTrip(route.trip_type || "OUTSTATION");
+  // CabRateTable renders nothing for a class without this product, so filter
+  // here too and a city whose card lacks the product drops the section whole.
+  const rateClasses = (priceList?.classes ?? []).filter((c) =>
+    c.packages.some((p) => p.rental_type === rentalType),
+  );
   const distanceLabel = `${actualKm.toFixed(1)} km`;
 
   // Deep link into the existing results page. trip_type must be explicit —
@@ -195,18 +219,36 @@ export default function RouteDetail({
             <MotionStagger className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {route.vehicles.map((v) => {
                 const extraKm = Number(v.extra_km ?? 0);
+                // Each card books its own class: carry the category so the
+                // results page opens filtered to it, not the whole fleet.
+                const chooseParams = new URLSearchParams(bookParams);
+                if (v.vehicle_category_id) {
+                  chooseParams.set("category_id", String(v.vehicle_category_id));
+                }
+                const chooseHref = `/cabs/results?${chooseParams.toString()}`;
                 return (
                   <MotionStaggerItem key={v.vehicle_category_id} className="h-full">
                     <MotionGlow color="primary" intensity={0.18} size={280} className="h-full rounded-2xl">
                       <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-ink-7 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-primary-300 hover:shadow-wt-xl">
-                        <div className="relative h-28 bg-gradient-to-br from-primary-100 via-primary-50 to-accent-50">
-                          {v.image_url || v.icon_url ? (
+                        {/* Admin crops the category hero to 1200×675 (16:9), so the
+                            card media uses the same ratio and lets the photo fill
+                            it. A square icon only appears when there is no hero. */}
+                        <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary-100 via-primary-50 to-accent-50">
+                          {v.image_url ? (
                             <Image
-                              src={(v.image_url ?? v.icon_url) as string}
+                              src={v.image_url}
                               alt={v.category_name}
                               fill
-                              sizes="360px"
-                              className="object-contain p-3"
+                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 360px"
+                              className="object-cover"
+                            />
+                          ) : v.icon_url ? (
+                            <Image
+                              src={v.icon_url}
+                              alt={v.category_name}
+                              fill
+                              sizes="200px"
+                              className="object-contain p-8"
                             />
                           ) : (
                             <div className="absolute inset-0 grid place-items-center text-primary-300">
@@ -220,7 +262,12 @@ export default function RouteDetail({
 
                         <div className="flex flex-1 flex-col p-4">
                           <h3 className="text-[15px] font-extrabold capitalize tracking-tight text-ink">
-                            {v.category_name.toLowerCase().replace(/_/g, " ")}
+                            <Link
+                              href={`/cabs/cars/category/${categorySlug(v.category_name)}`}
+                              className="transition-colors hover:text-primary-600 hover:underline"
+                            >
+                              {v.category_name.toLowerCase().replace(/_/g, " ")}
+                            </Link>
                           </h3>
                           <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-4">
                             <Users className="h-3.5 w-3.5" />
@@ -269,7 +316,7 @@ export default function RouteDetail({
 
                           <div className="mt-auto pt-4">
                             <Link
-                              href={bookHref}
+                              href={chooseHref}
                               className="flex items-center justify-center gap-1.5 rounded-full border border-primary-200 bg-primary-50/60 px-4 py-2 text-[13px] font-bold text-primary-700 transition-all hover:border-primary-400 hover:bg-primary-600 hover:text-white"
                             >
                               Choose {v.category_name.toLowerCase().replace(/_/g, " ")}
@@ -324,9 +371,48 @@ export default function RouteDetail({
                     {r.destination_label}
                   </span>
                   <span className="text-[11px] text-ink-4">{km(r.distance_km)} km</span>
+                  {typeof relatedFares[r.slug] === "number" && (
+                    <span className="text-[11px] font-bold text-primary-700">
+                      From {money(relatedFares[r.slug])}
+                    </span>
+                  )}
                 </Link>
               ))}
             </div>
+          </Container>
+        </Section>
+      )}
+
+      {/* ── All cab prices (published rate card, same as the landing pages) ── */}
+      {rateClasses.length > 0 && (
+        <Section bg="white" pad="lg" id="route-price-table">
+          <Container size="lg">
+            <h2 className="text-lg font-extrabold tracking-tight text-ink sm:text-xl">
+              Cab prices from {route.pricing_city_name ?? route.origin_label}
+            </h2>
+            <p className="mt-1 max-w-3xl text-sm leading-relaxed text-ink-3">
+              Every vehicle class on the published rate card, at the same package
+              prices this route is booked from. Your exact fare for{" "}
+              {route.origin_label} → {route.destination_label} is itemised before you pay.
+            </p>
+            <div className="mt-4">
+              <CabRateTable
+                classes={rateClasses}
+                rentalType={rentalType}
+                cityName={route.pricing_city_name}
+                tripType={route.trip_type || "OUTSTATION"}
+                bookHref={(cls) => {
+                  const p = new URLSearchParams(bookParams);
+                  p.set("category_id", String(cls.vehicle_category_id));
+                  return `/cabs/results?${p.toString()}`;
+                }}
+              />
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-ink-4">
+              {routeTaxNote(taxConfig)} Extra kilometres and hours beyond the
+              package are billed at the rates above; a night pickup adds the
+              night charge the fare rules define.
+            </p>
           </Container>
         </Section>
       )}

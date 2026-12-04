@@ -7,6 +7,7 @@ export { default as HeroSection } from "./HeroSection";
 export { default as HeroMarquee } from "./HeroMarquee";
 export { default as ServicesSection } from "./ServicesSection";
 export { default as RideTypesSection } from "./RideTypesSection";
+export { default as CabFleetSection } from "./CabFleetSection";
 export { default as WhyUsSection } from "./WhyUsSection";
 export { default as TourPackagesSection } from "./TourPackagesSection";
 export { default as TestimonialsSection } from "./TestimonialsSection";
