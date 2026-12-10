@@ -1091,7 +1091,7 @@ function ResultsContent() {
     <div className="min-h-screen bg-gradient-to-b from-primary-50/50 via-white to-white">
       {/* Header bar */}
       <div className="bg-ink text-white">
-        <Container size="xl" className="pt-8 pb-7">
+        <Container size="wide" className="pt-8 pb-7">
           <nav className="text-xs text-white/60 mb-3">
             <button type="button" onClick={() => router.push("/cabs")} className="hover:text-white transition-colors">
               Book a Cab
@@ -1165,21 +1165,21 @@ function ResultsContent() {
 
       {/* Extra bottom room on phones so the chat launcher never sits on the
           last fare card's price row. */}
-      <Container size="xl" className="pt-8 pb-28 lg:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6">
+      <Container size="wide" className="pt-8 pb-28 lg:py-10">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-6">
           {/* ── Sidebar: filters + booking type + advance ───────────────── */}
           <MotionGlow color="primary" intensity={0.06} size={420} className="rounded-2xl h-fit lg:sticky lg:top-24">
-          <aside className="bg-white/85 backdrop-blur-md border border-ink-7 rounded-2xl p-5 space-y-5 shadow-wt-sm">
-            {/* Title */}
-            <div className="flex items-center justify-between">
+          <aside className="overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm">
+            {/* Head: title + reset */}
+            <div className="flex items-center justify-between gap-2 border-b border-ink-8 bg-gradient-to-r from-ink-9 via-ink-9/60 to-white px-4 py-3">
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen((v) => !v)}
                 aria-expanded={mobileFiltersOpen}
                 aria-controls="results-filters"
-                className="text-sm font-extrabold text-ink flex items-center gap-2 lg:pointer-events-none"
+                className="flex items-center gap-2 text-sm font-extrabold text-ink lg:pointer-events-none"
               >
-                <span className="h-7 w-7 rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-white flex items-center justify-center shadow-wt-accent">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-accent-400 to-accent-600 text-white shadow-wt-accent">
                   <ListFilter className="h-3.5 w-3.5" />
                 </span>
                 Filters
@@ -1192,14 +1192,14 @@ function ResultsContent() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="text-[11px] font-bold uppercase tracking-wider text-ink-4 hover:text-primary-600 transition-colors"
+                className="rounded-full bg-white px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-ink-3 ring-1 ring-ink-8 transition-colors hover:text-primary-600 hover:ring-primary-300"
               >
                 Reset
               </button>
             </div>
 
             {!mobileFiltersOpen && (
-              <p className="lg:hidden -mt-2 text-[11px] text-ink-4">
+              <p className="border-b border-ink-8 px-4 py-2 text-[11px] leading-snug text-ink-4 lg:hidden">
                 {filteredCategories.length} cab{filteredCategories.length === 1 ? "" : "s"} ·{" "}
                 {TRIP_LABELS[tripType] ?? tripType} · {pickup || "Pickup"}
                 {routeDrop ? ` → ${routeDrop}` : ""} — tap to change.
@@ -1208,11 +1208,12 @@ function ResultsContent() {
 
             <div
               id="results-filters"
-              className={`${mobileFiltersOpen ? "block" : "hidden"} lg:block space-y-5`}
+              className={`${mobileFiltersOpen ? "block" : "hidden"} space-y-5 p-4 lg:block`}
             >
             {/* ── Booking type switcher ─────────────────────────── */}
             <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <span className="h-3 w-1 rounded-full bg-accent-500" />
                 Booking type
               </h3>
               <div className="grid grid-cols-2 gap-1.5">
@@ -1226,10 +1227,10 @@ function ResultsContent() {
                       /* min-h, not h: "Cab Rent (With Driver)" wraps to three
                          lines in a 260px sidebar and used to spill out of its
                          pill onto the explanatory line below. */
-                      className={`min-h-9 px-2.5 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wider leading-[1.15] rounded-lg border transition-colors ${
+                      className={`min-h-[38px] rounded-xl px-2 py-1.5 text-center text-[10.5px] font-bold uppercase leading-[1.2] tracking-wide ring-1 transition-all ${
                         active
-                          ? "bg-primary-600 text-white border-primary-600"
-                          : "bg-ink-9 text-ink-2 border-ink-7 hover:border-primary-300"
+                          ? "bg-gradient-to-br from-primary-600 to-primary-700 text-white ring-primary-700 shadow-wt-sm"
+                          : "bg-white text-ink-2 ring-ink-7 hover:bg-ink-9 hover:text-primary-700 hover:ring-primary-300"
                       }`}
                     >
                       {TRIP_LABELS[code] ?? code}
@@ -1237,16 +1238,14 @@ function ResultsContent() {
                   );
                 })}
               </div>
-              <p className="mt-1.5 text-[10px] text-ink-4 leading-snug">
-                Switches fare rules &amp; city pricing.
-              </p>
             </section>
 
             {/* ── Cab category checkboxes ───────────────────────── */}
             {estimate && options.length > 0 && (
               <section>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                    <span className="h-3 w-1 rounded-full bg-accent-500" />
                     Cab category
                   </h3>
                   <button
@@ -1259,18 +1258,18 @@ function ResultsContent() {
                         setSelectedCategories(new Set());
                       }
                     }}
-                    className="text-[10px] font-bold uppercase tracking-wider text-ink-4 hover:text-primary-600 transition-colors"
+                    className="text-[10px] font-extrabold uppercase tracking-wider text-ink-4 transition-colors hover:text-primary-600"
                   >
                     Clear
                   </button>
                 </div>
-                <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                <ul className="max-h-60 space-y-1 overflow-y-auto pr-1">
                   {filterFacets.map((c) => {
                     const isAll = selectedCategories.size === 0;
                     const checked = isAll || selectedCategories.has(c.vehicle_category_id);
                     return (
                       <li key={optionKey(c)}>
-                        <label className="flex items-center gap-2 cursor-pointer group">
+                        <label className="group flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-ink-9">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -1292,15 +1291,15 @@ function ResultsContent() {
                                 return next;
                               });
                             }}
-                            className="h-4 w-4 rounded border-ink-7 text-primary-600 focus:ring-primary-600/20 accent-[#F05A22]"
+                            className="h-4 w-4 shrink-0 rounded border-ink-7 text-primary-600 accent-[#F05A22] focus:ring-primary-600/20"
                           />
-                          <span className="flex-1 text-xs text-ink-2 group-hover:text-ink truncate">
+                          <span className="flex-1 truncate text-xs text-ink-2 group-hover:text-ink">
                             {c.category_name}
                             {c.seating_capacity != null && (
                               <span className="text-ink-4"> · {c.seating_capacity} seats</span>
                             )}
                           </span>
-                          <span className="text-[11px] font-semibold text-ink-3 tabular-nums">
+                          <span className="text-[11px] font-bold tabular-nums text-ink-3">
                             {INR(c.total)}
                           </span>
                         </label>
@@ -1313,29 +1312,40 @@ function ResultsContent() {
 
             {/* ── Route (pickup / drop, prefilled from the link) ── */}
             <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <span className="h-3 w-1 rounded-full bg-accent-500" />
                 Route
               </h3>
-              <div className="space-y-1.5">
-                <PlaceAutocompleteInput
-                  value={routePickupInput}
-                  onChange={setRoutePickupInput}
-                  placeholder="Pickup location"
-                  ariaLabel="Pickup location"
-                  bias={placeBias}
-                  fallbackOptions={placeFallbacks}
-                  className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600 placeholder:text-ink-5"
-                />
-                {tripType !== "DAILY" && (
+              <div className="space-y-2 rounded-xl border border-ink-8 bg-ink-9/60 p-2.5">
+                <div>
+                  <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-4">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Pickup
+                  </span>
                   <PlaceAutocompleteInput
-                    value={routeDropInput}
-                    onChange={setRouteDropInput}
-                    placeholder="Drop location"
-                    ariaLabel="Drop location"
+                    value={routePickupInput}
+                    onChange={setRoutePickupInput}
+                    placeholder="Pickup location"
+                    ariaLabel="Pickup location"
                     bias={placeBias}
                     fallbackOptions={placeFallbacks}
-                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600 placeholder:text-ink-5"
+                    className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2.5 text-xs text-ink placeholder:text-ink-5 focus:border-primary-600 focus:outline-none"
                   />
+                </div>
+                {tripType !== "DAILY" && (
+                  <div>
+                    <span className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-4">
+                      <span className="h-1.5 w-1.5 rounded-full bg-accent-500" /> Drop
+                    </span>
+                    <PlaceAutocompleteInput
+                      value={routeDropInput}
+                      onChange={setRouteDropInput}
+                      placeholder="Drop location"
+                      ariaLabel="Drop location"
+                      bias={placeBias}
+                      fallbackOptions={placeFallbacks}
+                      className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2.5 text-xs text-ink placeholder:text-ink-5 focus:border-primary-600 focus:outline-none"
+                    />
+                  </div>
                 )}
                 <button
                   type="button"
@@ -1344,7 +1354,7 @@ function ResultsContent() {
                     routePickupInput.trim() === pickup &&
                     (tripType === "DAILY" || routeDropInput.trim() === routeDrop)
                   }
-                  className="w-full h-9 rounded-lg bg-ink text-[11px] font-bold text-white transition-colors hover:bg-ink-2 disabled:opacity-40"
+                  className="h-9 w-full rounded-lg bg-ink text-[11px] font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-primary-700 disabled:opacity-40"
                 >
                   Update route
                 </button>
@@ -1353,10 +1363,11 @@ function ResultsContent() {
 
             {/* ── Schedule (re-quotes without opening the review step) ── */}
             <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <span className="h-3 w-1 rounded-full bg-accent-500" />
                 Schedule
               </h3>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-ink-8 bg-ink-9/60 p-2.5">
                 <label className="block">
                   <span className="mb-1 block text-[10px] font-semibold text-ink-4">
                     Pickup date
@@ -1367,7 +1378,7 @@ function ResultsContent() {
                     min={new Date().toISOString().slice(0, 10)}
                     onChange={(e) => applySchedule({ date: e.target.value })}
                     aria-label="Pickup date"
-                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                    className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2 text-xs text-ink focus:border-primary-600 focus:outline-none"
                   />
                 </label>
                 <label className="block">
@@ -1379,7 +1390,7 @@ function ResultsContent() {
                     value={time}
                     onChange={(e) => applySchedule({ time: e.target.value })}
                     aria-label="Pickup time"
-                    className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                    className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2 text-xs text-ink focus:border-primary-600 focus:outline-none"
                   />
                 </label>
                 {(tripType === "ROUND_TRIP" || tripType === "DAILY") && (
@@ -1394,7 +1405,7 @@ function ResultsContent() {
                         min={date || new Date().toISOString().slice(0, 10)}
                         onChange={(e) => applySchedule({ returnDate: e.target.value })}
                         aria-label={tripType === "DAILY" ? "Rental end date" : "Return date"}
-                        className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                        className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2 text-xs text-ink focus:border-primary-600 focus:outline-none"
                       />
                     </label>
                     <label className="block">
@@ -1406,7 +1417,7 @@ function ResultsContent() {
                         value={returnTime}
                         onChange={(e) => applySchedule({ returnTime: e.target.value })}
                         aria-label={tripType === "DAILY" ? "Rental end time" : "Return time"}
-                        className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2 text-xs text-ink focus:outline-none focus:border-primary-600"
+                        className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2 text-xs text-ink focus:border-primary-600 focus:outline-none"
                       />
                     </label>
                   </>
@@ -1428,9 +1439,10 @@ function ResultsContent() {
 
             {/* ── Stops + trip-type guard ───────────────────────── */}
             <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
+              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <span className="h-3 w-1 rounded-full bg-accent-500" />
                 Stops
-                {tripCheckLoading && <Loader2 className="h-3 w-3 inline ml-1 animate-spin text-ink-4" />}
+                {tripCheckLoading && <Loader2 className="ml-0.5 h-3 w-3 animate-spin text-ink-4" />}
               </h3>
               <p className="text-[10px] text-ink-4 leading-snug mb-2">
                 Places the car visits on the way. Each stop adds its own kilometres.
@@ -1509,41 +1521,49 @@ function ResultsContent() {
               )}
             </section>
 
-            {/* ── Where / distance ──────────────────────────────── */}
+            {/* ── City / distance ────────────────────────────────── */}
             <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
-                Where
+              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3">
+                <span className="h-3 w-1 rounded-full bg-accent-500" />
+                City &amp; distance
               </h3>
-              <select
-                value={effectiveCityId ?? ""}
-                onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : null)}
-                className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600"
-              >
-                <option value="">Select city</option>
-                {cities.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </section>
-
-            <section>
-              <h3 className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 mb-2">
-                Distance (km)
-                {distanceKm != null && !manualDistance && (
-                  <span className="ml-1 text-ink-4 normal-case font-medium">· auto</span>
-                )}
-              </h3>
-              <input
-                type="number"
-                min={1}
-                value={manualDistance}
-                placeholder={distanceKm != null ? `${distanceKm}` : "Enter distance"}
-                onChange={(e) => setManualDistance(e.target.value)}
-                className="w-full h-9 rounded-lg border border-ink-7 bg-ink-9 px-2.5 text-xs text-ink focus:outline-none focus:border-primary-600 placeholder:text-ink-5"
-              />
-              <p className="mt-1 text-[10px] text-ink-4 leading-snug">
-                Manual distance only changes the on-screen breakdown — the server quote uses the auto distance.
-              </p>
+              <div className="space-y-2 rounded-xl border border-ink-8 bg-ink-9/60 p-2.5">
+                <select
+                  value={effectiveCityId ?? ""}
+                  onChange={(e) => setCityId(e.target.value ? Number(e.target.value) : null)}
+                  aria-label="City"
+                  className="h-9 w-full rounded-lg border border-ink-7 bg-white px-2.5 text-xs text-ink focus:border-primary-600 focus:outline-none"
+                >
+                  <option value="">Select city</option>
+                  {cities.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1">
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualDistance}
+                      placeholder={distanceKm != null ? `${distanceKm}` : "Enter distance"}
+                      onChange={(e) => setManualDistance(e.target.value)}
+                      aria-label="Distance in km"
+                      className="h-9 w-full rounded-lg border border-ink-7 bg-white pl-2.5 pr-9 text-xs text-ink placeholder:text-ink-5 focus:border-primary-600 focus:outline-none"
+                    />
+                    <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-ink-4">
+                      km
+                    </span>
+                  </div>
+                  {distanceKm != null && !manualDistance && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200">
+                      Auto
+                    </span>
+                  )}
+                </div>
+                <p className="text-[10px] leading-snug text-ink-4">
+                  A typed distance changes the on-screen breakdown only — the server quote uses the measured route.
+                </p>
+              </div>
             </section>
 
             {/* ── Advance filter (collapsible) ──────────────────── */}
@@ -1552,10 +1572,11 @@ function ResultsContent() {
                 type="button"
                 onClick={() => setShowAdvance(v => !v)}
                 aria-expanded={showAdvance}
-                className="w-full flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3"
+                className="flex w-full items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3 transition-colors hover:text-ink"
               >
-                <span className="flex items-center gap-2">
-                  <RotateCcw className="h-3.5 w-3.5" /> More filters
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-1 rounded-full bg-accent-500" />
+                  More filters
                 </span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${showAdvance ? "rotate-180" : ""}`}
@@ -1655,7 +1676,7 @@ function ResultsContent() {
             <button
               type="button"
               onClick={() => router.push("/cabs")}
-              className="w-full h-9 rounded-lg border border-ink-7 text-xs font-semibold text-ink-2 hover:bg-ink-9 transition-colors"
+              className="h-10 w-full rounded-xl border border-ink-7 bg-white text-xs font-bold text-ink-2 transition-colors hover:border-primary-300 hover:bg-ink-9 hover:text-primary-700"
             >
               ← Edit search
             </button>
@@ -2576,7 +2597,7 @@ function CabCard({
         </div>
 
         {/* ── Right: the price you pay ───────────────────────────── */}
-        <div className="flex flex-col bg-ink p-5 text-white">
+        <div className="flex flex-col bg-ink p-5 text-white lg:p-6">
           {isBest && (
             <div className="mx-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-ink">
               ★ Best price
@@ -2593,6 +2614,10 @@ function CabCard({
             </div>
           </div>
 
+          {/* Nothing is collected on the website unless the platform takes an
+              advance. With advance off, booking is a request only — the desk
+              confirms the cab and collects payment afterwards — so the card
+              must not offer (or even mention) a payment at booking time. */}
           {advanceAmount > 0 && (
             <button
               type="button"
@@ -2611,14 +2636,16 @@ function CabCard({
           <button
             type="button"
             onClick={onBook}
-            className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left shadow-wt-accent transition-transform hover:-translate-y-0.5"
+            className={`${advanceAmount > 0 ? "mt-2" : "mt-4"} flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left shadow-wt-accent transition-transform hover:-translate-y-0.5`}
             style={{ background: "linear-gradient(135deg,#F5821F,#EE6A16)" }}
           >
             <span>
               <span className="block text-[13px] font-extrabold text-white">
-                Pay full: {INR(cat.total)}
+                {advanceAmount > 0 ? `Pay full: ${INR(cat.total)}` : "Book this cab"}
               </span>
-              <span className="block text-[10px] font-medium text-white/85">Instant confirmation</span>
+              <span className="block text-[10px] font-medium text-white/85">
+                {advanceAmount > 0 ? "Instant confirmation" : "Choose this cab for your trip"}
+              </span>
             </span>
             <ArrowRight className="h-4 w-4 flex-shrink-0 text-white" />
           </button>
