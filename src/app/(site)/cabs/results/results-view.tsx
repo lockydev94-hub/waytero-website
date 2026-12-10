@@ -207,7 +207,16 @@ function ResultsContent() {
   // Passengers and driver notes are part of the booking, so they are editable
   // too (the review step can change them before the booking exists).
   const [pax, setPax] = useState(Number(params.get("pax") ?? "1"));
-  const [notes, setNotes] = useState("");
+  // An airport transfer is stored as an ordinary pickup→drop pair, so the
+  // direction the customer chose rides along in the driver note — otherwise
+  // the desk sees "address → airport" with no sign it was a drop-off.
+  const [notes, setNotes] = useState(() => {
+    switch (params.get("transfer")) {
+      case "PICK_UP":  return "Airport transfer: pick up from the airport";
+      case "DROP_OFF": return "Airport transfer: drop off at the airport";
+      default:         return "";
+    }
+  });
   const distanceParam = params.get("distance_km");
   // A fare row clicked on a landing page names the cab class it priced;
   // keep the results page on that class instead of showing the whole card.
@@ -260,7 +269,18 @@ function ResultsContent() {
   // ── Stops and the trip-type guard ────────────────────────────────────────
   // A stop is a real leg of the journey: the server measures it, prices it, and
   // uses it to decide whether the chosen booking type is even plausible.
-  const [stops, setStops] = useState<CabStopIn[]>([]);
+  // Stops can arrive from the search form (Multi Way sends them in order) as
+  // well as being edited here. They are part of the quote and the booking, so
+  // a deep link that carries them must price them too.
+  const [stops, setStops] = useState<CabStopIn[]>(() => {
+    const raw = params.get("stops");
+    if (!raw) return [];
+    return raw
+      .split("|")
+      .map(s => s.trim())
+      .filter(Boolean)
+      .map(name => ({ name }));
+  });
   const [newStop, setNewStop] = useState("");
   const [tripCheck, setTripCheck] = useState<TripCheckOut | null>(null);
   const [tripCheckLoading, setTripCheckLoading] = useState(false);

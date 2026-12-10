@@ -22,6 +22,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
+import CabSearchForm from "@/components/sections/CabSearchForm";
 import {
   Car, Hotel, Map as MapIcon, Search, MapPin, Navigation,
   Calendar, Clock, Users, ArrowRight, Repeat2, Plane, CalendarClock,
@@ -1515,7 +1516,10 @@ export default function HeroSearchForm({
 
   const panels = (
     <>
-      {tab === "CAB"   && <CabPanel tripTypes={tripTypes} mapsKey={mapsKey} mapsReady={mapsReady} cities={cities} selectedCity={selectedCity} onCityChange={setSelectedCity} appearance={appearance} />}
+      {/* The cab panel is the platform's one cab search (six products, the
+          same fields on every page), so the hero reuses it rather than
+          keeping a second, drifting copy of the same form. */}
+      {tab === "CAB"   && <CabSearchForm variant="hero" initialCities={cities} initialTripTypes={tripTypes} />}
       {tab === "HOTEL" && <HotelPanel />}
       {tab === "TOUR"  && <TourPanel />}
     </>
