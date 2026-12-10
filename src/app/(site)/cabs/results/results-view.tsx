@@ -1088,7 +1088,7 @@ function ResultsContent() {
   const nightPickup = !!time && isNightClock(time);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-50/50 via-white to-white">
+    <div className="min-h-screen overflow-x-hidden bg-gradient-to-b from-primary-50/50 via-white to-white">
       {/* Header bar */}
       <div className="bg-ink text-white">
         <Container size="wide" className="pt-8 pb-7">
@@ -1141,9 +1141,11 @@ function ResultsContent() {
                 )}
               </div>
             </div>
-            <div className="text-right">
-              <div className="text-xs text-white/60 uppercase tracking-wider">Trip distance</div>
-              <div className="text-xl font-bold text-accent-400">
+            {/* On a phone the distance block wraps under the route, so it
+                aligns with the text above it instead of floating centred. */}
+            <div className="text-left lg:text-right">
+              <div className="text-[10px] text-white/60 uppercase tracking-wider lg:text-xs">Trip distance</div>
+              <div className="text-lg font-bold text-accent-400 lg:text-xl">
                 {effectiveDistance != null ? `${effectiveDistance} km` : "—"}
               </div>
               {/* The drive time is an average-speed estimate, so it is labelled
@@ -1168,8 +1170,11 @@ function ResultsContent() {
       <Container size="wide" className="pt-8 pb-28 lg:py-10">
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[268px_minmax(0,1fr)] lg:gap-6">
           {/* ── Sidebar: filters + booking type + advance ───────────────── */}
-          <MotionGlow color="primary" intensity={0.06} size={420} className="rounded-2xl h-fit lg:sticky lg:top-24">
-          <aside className="overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm">
+          <MotionGlow color="primary" intensity={0.06} size={420} className="min-w-0 rounded-2xl h-fit lg:sticky lg:top-24">
+          {/* From `lg` the card is pinned under the header. Its own body
+              scrolls when the filter list is taller than the viewport, so the
+              results never slide out from under a card that ends mid-screen. */}
+          <aside className="overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:[scrollbar-color:#CBD5E1_transparent] lg:[scrollbar-width:thin]">
             {/* Head: title + reset */}
             <div className="flex items-center justify-between gap-2 border-b border-ink-8 bg-gradient-to-r from-ink-9 via-ink-9/60 to-white px-4 py-3">
               <button
@@ -1685,7 +1690,10 @@ function ResultsContent() {
           </MotionGlow>
 
           {/* ── Results ─────────────────────────────────────── */}
-          <main>
+          {/* min-w-0: a grid item defaults to min-width:auto, so one wide
+              child (a fare row, a select's option text) used to stretch the
+              column past the phone screen and scroll the whole page. */}
+          <main className="min-w-0">
             {outOfAreaPick && (
               <OutOfServiceAreaNotice area={outOfAreaPick} className="mb-4" />
             )}
@@ -1748,18 +1756,21 @@ function ResultsContent() {
                     {filteredCategories.length} vehicle{filteredCategories.length === 1 ? "" : "s"} available
                   </span>
                 </div>
-                <label className="inline-flex items-center gap-2 rounded-xl border border-ink-7 bg-white px-3 py-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-4">Sort by</span>
+                {/* A <select>'s intrinsic width is its longest option, which
+                    "Price — Low to High" pushed wider than a phone screen and
+                    made the whole page scroll sideways. min-w-0 lets it shrink. */}
+                <label className="inline-flex w-full min-w-0 items-center gap-2 rounded-xl border border-ink-7 bg-white px-3 py-2 sm:w-auto">
+                  <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-ink-4">Sort by</span>
                   <select
                     value={sortMode}
                     onChange={e => setSortMode(e.target.value as SortMode)}
-                    className="cursor-pointer appearance-none bg-transparent text-[13px] font-bold text-ink focus:outline-none"
+                    className="min-w-0 flex-1 cursor-pointer appearance-none bg-transparent text-[13px] font-bold text-ink focus:outline-none sm:flex-none"
                   >
                     <option value="recommended">Recommended</option>
                     <option value="price_asc">Price — Low to High</option>
                     <option value="price_desc">Price — High to Low</option>
                   </select>
-                  <ChevronDown className="h-3.5 w-3.5 text-ink-4" />
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-4" />
                 </label>
               </div>
             )}
@@ -2474,10 +2485,10 @@ function CabCard({
     : `/cabs/cars/category/${categorySlug(cat.category_name)}`;
 
   return (
-    <div className="mb-5 overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-wt-lg">
+    <div className="mb-4 overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-wt-lg lg:mb-5">
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px]">
         {/* ── Left: the car and what it covers ───────────────────── */}
-        <div className="p-5 lg:border-r lg:border-ink-8">
+        <div className="p-4 lg:border-r lg:border-ink-8 lg:p-5">
           <div className="flex flex-wrap items-center gap-1.5">
             {isBest && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
@@ -2489,21 +2500,21 @@ function CabCard({
             </span>
           </div>
 
-          <div className="mt-3 flex h-28 items-center justify-center rounded-xl bg-gradient-to-b from-ink-9 to-white">
+          <div className="mt-3 flex h-24 items-center justify-center rounded-xl bg-gradient-to-b from-ink-9 to-white lg:h-28">
             {cat.image_url || cat.icon_url ? (
               <Image
                 src={(cat.image_url ?? cat.icon_url) as string}
                 alt={cat.cab_model_name ?? cat.category_name ?? "Cab"}
                 width={220}
                 height={112}
-                className="h-24 w-auto object-contain"
+                className="h-20 w-auto object-contain lg:h-24"
               />
             ) : (
               <Car className="h-12 w-12 text-ink-4" />
             )}
           </div>
 
-          <h3 className="mt-3 text-[17px] font-extrabold leading-snug text-ink">
+          <h3 className="mt-2.5 text-base font-extrabold leading-snug text-ink lg:mt-3 lg:text-[17px]">
             <Link href={detailHref} className="hover:text-primary-700 hover:underline">
               {cat.cab_model_name ?? cat.category_name}
             </Link>
@@ -2544,14 +2555,14 @@ function CabCard({
         </div>
 
         {/* ── Middle: the fare, line by line ─────────────────────── */}
-        <div className="p-5">
+        <div className="min-w-0 border-t border-ink-8 p-4 lg:border-t-0 lg:p-5">
           <div className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-ink-2">
             <ReceiptText className="h-4 w-4 text-ink-4" /> Fare breakdown
           </div>
 
           <div className="mt-1.5 divide-y divide-ink-8">
             {rows.map((row, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <div key={i} className="flex items-center justify-between gap-3 py-1.5 text-[12.5px] lg:py-2 lg:text-[13px]">
                 <span className="text-ink-3">{row.label}</span>
                 <span className="flex-shrink-0 font-bold tabular-nums text-ink">{row.value}</span>
               </div>
@@ -2597,60 +2608,67 @@ function CabCard({
         </div>
 
         {/* ── Right: the price you pay ───────────────────────────── */}
-        <div className="flex flex-col bg-ink p-5 text-white lg:p-6">
-          {isBest && (
-            <div className="mx-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-ink">
-              ★ Best price
+        {/* Phones get the price and the button side by side in one bar, so the
+            fare is not a second full-width block; `lg` restores the column. */}
+        <div className="flex flex-col justify-between gap-3 border-t border-white/10 bg-ink p-4 text-white lg:border-t-0 lg:p-6">
+          <div className="flex items-center justify-between gap-3 lg:flex-col lg:items-stretch">
+            <div className="min-w-0">
+              {isBest && (
+                <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-ink lg:mx-auto lg:px-3 lg:py-1 lg:text-[10px]">
+                  ★ Best price
+                </div>
+              )}
+              <div className="text-[9px] font-bold uppercase tracking-[0.16em] text-white/60 lg:text-center lg:text-[10px]">
+                Final price
+              </div>
+              <div className="mt-0.5 text-2xl font-extrabold tabular-nums lg:mt-1 lg:text-center lg:text-3xl">
+                {INR(cat.total)}
+              </div>
+              <div className="mt-0.5 text-[10px] text-white/60 lg:text-center lg:text-[11px]">
+                {tax.gstEnabled ? "Includes GST & driver allowance" : "Includes driver allowance"}
+              </div>
             </div>
-          )}
 
-          <div className="mt-3 text-center">
-            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
-              Final price
-            </div>
-            <div className="mt-1 text-3xl font-extrabold tabular-nums">{INR(cat.total)}</div>
-            <div className="mt-0.5 text-[11px] text-white/60">
-              {tax.gstEnabled ? "Includes GST & driver allowance" : "Includes driver allowance"}
+            <div className="flex w-[52%] shrink-0 flex-col lg:mt-4 lg:w-full">
+              {/* Nothing is collected on the website unless the platform takes
+                  an advance. With advance off, booking is a request only — the
+                  desk confirms the cab and collects payment afterwards — so
+                  the card must not offer (or even mention) a payment now. */}
+              {advanceAmount > 0 && (
+                <button
+                  type="button"
+                  onClick={onBook}
+                  className="mb-2 w-full rounded-xl bg-white px-3 py-2.5 text-left transition-transform hover:-translate-y-0.5"
+                >
+                  <span className="block text-[12px] font-extrabold text-ink lg:text-[13px]">
+                    Pay advance: {INR(advanceAmount)}
+                  </span>
+                  <span className="hidden text-[10px] font-medium text-ink-4 sm:block">
+                    {Math.round(payment.advancePercent)}% now · Rest at pickup
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onBook}
+                className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left shadow-wt-accent transition-transform hover:-translate-y-0.5"
+                style={{ background: "linear-gradient(135deg,#F5821F,#EE6A16)" }}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[12px] font-extrabold text-white lg:text-[13px]">
+                    {advanceAmount > 0 ? `Pay full: ${INR(cat.total)}` : "Book this cab"}
+                  </span>
+                  <span className="hidden text-[10px] font-medium text-white/85 sm:block">
+                    {advanceAmount > 0 ? "Instant confirmation" : "Choose this cab for your trip"}
+                  </span>
+                </span>
+                <ArrowRight className="h-4 w-4 flex-shrink-0 text-white" />
+              </button>
             </div>
           </div>
 
-          {/* Nothing is collected on the website unless the platform takes an
-              advance. With advance off, booking is a request only — the desk
-              confirms the cab and collects payment afterwards — so the card
-              must not offer (or even mention) a payment at booking time. */}
-          {advanceAmount > 0 && (
-            <button
-              type="button"
-              onClick={onBook}
-              className="mt-4 w-full rounded-xl bg-white px-3 py-2.5 text-left transition-transform hover:-translate-y-0.5"
-            >
-              <span className="block text-[13px] font-extrabold text-ink">
-                Pay advance: {INR(advanceAmount)}
-              </span>
-              <span className="block text-[10px] font-medium text-ink-4">
-                {Math.round(payment.advancePercent)}% now · Rest at pickup
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onBook}
-            className={`${advanceAmount > 0 ? "mt-2" : "mt-4"} flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left shadow-wt-accent transition-transform hover:-translate-y-0.5`}
-            style={{ background: "linear-gradient(135deg,#F5821F,#EE6A16)" }}
-          >
-            <span>
-              <span className="block text-[13px] font-extrabold text-white">
-                {advanceAmount > 0 ? `Pay full: ${INR(cat.total)}` : "Book this cab"}
-              </span>
-              <span className="block text-[10px] font-medium text-white/85">
-                {advanceAmount > 0 ? "Instant confirmation" : "Choose this cab for your trip"}
-              </span>
-            </span>
-            <ArrowRight className="h-4 w-4 flex-shrink-0 text-white" />
-          </button>
-
-          <div className="mt-auto grid grid-cols-3 gap-1 border-t border-white/10 pt-3 text-center">
+          <div className="mt-auto hidden grid-cols-3 gap-1 border-t border-white/10 pt-3 text-center lg:grid">
             <div className="flex flex-col items-center gap-1">
               <ShieldCheck className="h-4 w-4 text-emerald-300" />
               <span className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/70">
