@@ -718,7 +718,19 @@ export default function CabSearchForm({
     const airport = airportLoc.label.trim();
     const street = pickupLoc.label.trim();
     const origin = product === "AIRPORT" && transfer === "DROP_OFF" ? street : product === "AIRPORT" ? airport : pickupLoc.label.trim() || city?.name || "";
-    const target = product === "AIRPORT" ? (transfer === "DROP_OFF" ? airport : street) : dropLoc.label.trim();
+
+    // Multi way: the last destination is where the trip ends, so it is the
+    // drop; everything before it is a stop. A booking is stored as one route
+    // with stops, not a list of destinations with no end.
+    const cleanStops = stops.map(s => s.label.trim()).filter(Boolean);
+    const multiDrop = product === "MULTI_WAY" ? cleanStops[cleanStops.length - 1] ?? "" : "";
+    const routeStops = product === "MULTI_WAY" ? cleanStops.slice(0, -1) : cleanStops;
+
+    const target = product === "AIRPORT"
+      ? (transfer === "DROP_OFF" ? airport : street)
+      : product === "MULTI_WAY"
+        ? multiDrop
+        : dropLoc.label.trim();
 
     const params = new URLSearchParams({
       trip_type: tripType,
@@ -739,11 +751,10 @@ export default function CabSearchForm({
       params.set("distance_km", String(duration.km));
     }
 
-    // Multi way: the stops are the trip. They travel as an ordered list and
-    // the results page sends them to the quote and the booking.
-    const cleanStops = stops.map(s => s.label.trim()).filter(Boolean);
-    if (product === "MULTI_WAY" && cleanStops.length) {
-      params.set("stops", cleanStops.join("|"));
+    // The intermediate places travel as an ordered list; the results page
+    // sends them to the quote and the booking, so they are priced and saved.
+    if (product === "MULTI_WAY" && routeStops.length) {
+      params.set("stops", routeStops.join("|"));
     }
 
     if (pickupLoc.lat && pickupLoc.lng) {
