@@ -33,7 +33,12 @@ function loadTaxConfig(): Promise<PublicTaxConfig> {
 }
 
 export function useTaxConfig(): PublicTaxConfig {
-  const [config, setConfig] = useState<PublicTaxConfig>(cached ?? TAX_FALLBACK);
+  // Before the switch is known, claim nothing: a page that says "GST added"
+  // while the platform is not charging tax is a wrong price, whereas a page
+  // that says "Upfront fare" and then adds the GST note is only less detailed.
+  const [config, setConfig] = useState<PublicTaxConfig>(
+    cached ?? { ...TAX_FALLBACK, gstEnabled: false },
+  );
   useEffect(() => {
     let alive = true;
     loadTaxConfig().then((next) => {

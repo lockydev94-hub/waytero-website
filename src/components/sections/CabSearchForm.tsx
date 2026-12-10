@@ -166,22 +166,47 @@ function DateInput({
 }: {
   value: string; onChange: (v: string) => void; placeholder?: string; min?: string;
 }) {
+  const ref = useRef<HTMLInputElement>(null);
+
+  // A native date input only opens its calendar from the little calendar icon,
+  // so a click anywhere on the field focuses it and nothing appears. Ask for
+  // the picker explicitly instead; the input stays inside this relative box so
+  // it cannot stretch over the neighbouring fields and swallow their clicks.
+  const openPicker = () => {
+    const el = ref.current;
+    if (!el) return;
+    const picker = (el as HTMLInputElement & { showPicker?: () => void }).showPicker;
+    if (typeof picker === "function") {
+      try {
+        picker.call(el);
+        return;
+      } catch {
+        /* falls through to focus for browsers that refuse the call */
+      }
+    }
+    el.focus();
+    el.click();
+  };
+
   return (
-    <label className="relative flex w-full cursor-pointer items-center gap-2">
+    <div className="relative flex w-full cursor-pointer items-center gap-2">
       <Calendar className="h-4 w-4 flex-shrink-0 text-[#F05A22]" />
       <span className={`flex-1 truncate text-[13.5px] font-medium ${value ? "text-ink" : "text-ink-4"}`}>
         {value ? formatDateLabel(value) : placeholder}
       </span>
       <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-ink-4" />
       <input
+        ref={ref}
         type="date"
         value={value}
         min={min}
         onChange={e => onChange(e.target.value)}
+        onClick={openPicker}
+        onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); } }}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
         aria-label={placeholder}
       />
-    </label>
+    </div>
   );
 }
 
@@ -683,7 +708,9 @@ export default function CabSearchForm({
     if (!city) e.city = "Choose a city";
     if (!date) e.date = "Select pickup date";
     if (!time) e.time = "Select pickup time";
-    if (needsPickupAddress && !pickupLoc.label.trim() && product !== "AIRPORT") {
+    // Multi way has only a starting city — every address it uses is a
+    // destination — so it must not demand a pickup address it never asks for.
+    if (needsPickupAddress && product !== "AIRPORT" && product !== "MULTI_WAY" && !pickupLoc.label.trim()) {
       e.pickup = "Enter pickup address";
     }
     if (needsDrop && !dropLoc.label.trim()) e.drop = "Enter drop-off address";
@@ -704,6 +731,9 @@ export default function CabSearchForm({
     if (product === "MULTI_WAY") {
       if (!returnDate) e.returnDate = "Select end date";
       if (!returnTime) e.returnTime = "Select end time";
+      if (returnDate && date && `${returnDate}T${returnTime}` <= `${date}T${time}`) {
+        e.returnDate = "End must be after start";
+      }
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -1072,7 +1102,7 @@ export default function CabSearchForm({
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={() => setStops(prev => [...prev, { label: newStop }])}
+                  onClick={() => setStops(prev => [...prev, { label: "" }])}
                   className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-primary-600 hover:text-primary-700"
                   disabled={stops.length >= 5}
                 >
