@@ -5,6 +5,7 @@ import {
 import toast from "react-hot-toast";
 import { customerCancellationService, CustomerBookingDetail } from "@/lib/cancellation";
 import { Badge, IconBox } from "@/components/ui";
+import { useAdvanceEnabled } from "@/lib/usePaymentConfig";
 import StatusBadge from "./StatusBadge";
 import { fmtStayStamp, pdfErrorMsg, savePdfBlob } from "./format";
 
@@ -16,6 +17,9 @@ import { fmtStayStamp, pdfErrorMsg, savePdfBlob } from "./format";
  * ====================================================================== */
 export default function HotelStayCard({ h }: { h: CustomerBookingDetail["hotel_bookings"][number] }) {
   const [downloading, setDownloading] = useState(false);
+  // Advances only exist while the platform collects them; hide the position
+  // otherwise so a stay never reads as partly unpaid by policy.
+  const advanceEnabled = useAdvanceEnabled();
 
   const title = h.hotel_name || `Hotel · ${h.reservation_number}`;
   const roomLine = [
@@ -132,12 +136,14 @@ export default function HotelStayCard({ h }: { h: CustomerBookingDetail["hotel_b
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-3">
               <Banknote className="h-3.5 w-3.5" /> Payment
             </div>
-            <Badge tone={payStatus.tone} size="sm">
-              {payStatus.label}
-            </Badge>
+            {advanceEnabled && (
+              <Badge tone={payStatus.tone} size="sm">
+                {payStatus.label}
+              </Badge>
+            )}
           </div>
 
-          {h.advance_payments.length > 0 && (
+          {advanceEnabled && h.advance_payments.length > 0 && (
             <ul className="mt-2 space-y-1">
               {h.advance_payments.map((ap) => (
                 <li
@@ -178,13 +184,13 @@ export default function HotelStayCard({ h }: { h: CustomerBookingDetail["hotel_b
               <span>Total</span>
               <span className="tabular-nums">₹{h.total_amount.toLocaleString("en-IN")}</span>
             </div>
-            {h.total_advance_paid > 0 && (
+            {advanceEnabled && h.total_advance_paid > 0 && (
               <div className="flex justify-between text-xs text-success">
                 <span>Advance paid</span>
                 <span className="tabular-nums">− ₹{h.total_advance_paid.toLocaleString("en-IN")}</span>
               </div>
             )}
-            {h.balance_due > 0 && (
+            {advanceEnabled && h.balance_due > 0 && (
               <div className="flex justify-between text-xs font-bold text-danger">
                 <span>Balance due</span>
                 <span className="tabular-nums">₹{h.balance_due.toLocaleString("en-IN")}</span>

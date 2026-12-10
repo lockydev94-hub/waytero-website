@@ -5,6 +5,7 @@ import {
 import toast from "react-hot-toast";
 import { customerCancellationService, CustomerBookingDetail } from "@/lib/cancellation";
 import { Badge, IconBox } from "@/components/ui";
+import { useAdvanceEnabled } from "@/lib/usePaymentConfig";
 import StatusBadge from "./StatusBadge";
 import { fmtStayStamp, pdfErrorMsg, savePdfBlob } from "./format";
 
@@ -16,6 +17,9 @@ import { fmtStayStamp, pdfErrorMsg, savePdfBlob } from "./format";
  * ====================================================================== */
 export default function TourCard({ t }: { t: CustomerBookingDetail["tour_bookings"][number] }) {
   const [busy, setBusy] = useState<string | null>(null);
+  // No advance is taken while the platform's advance is off, so the payment
+  // block shows only what was actually paid.
+  const advanceEnabled = useAdvanceEnabled();
 
   const title = t.package_name || `Tour · ${t.booking_number}`;
   const durationLine = [
@@ -129,9 +133,11 @@ export default function TourCard({ t }: { t: CustomerBookingDetail["tour_booking
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-3">
               <Banknote className="h-3.5 w-3.5" /> Payment
             </div>
-            <Badge tone={payStatus.tone} size="sm">
-              {payStatus.label}
-            </Badge>
+            {advanceEnabled && (
+              <Badge tone={payStatus.tone} size="sm">
+                {payStatus.label}
+              </Badge>
+            )}
           </div>
 
           {t.advance_payments.length > 0 && (
@@ -179,13 +185,13 @@ export default function TourCard({ t }: { t: CustomerBookingDetail["tour_booking
               <span>Total</span>
               <span className="tabular-nums">₹{t.total_amount.toLocaleString("en-IN")}</span>
             </div>
-            {t.advance_total > 0 && (
+            {advanceEnabled && t.advance_total > 0 && (
               <div className="flex justify-between text-xs text-success">
                 <span>Advance paid</span>
                 <span className="tabular-nums">− ₹{t.advance_total.toLocaleString("en-IN")}</span>
               </div>
             )}
-            {t.balance_due > 0 && (
+            {advanceEnabled && t.balance_due > 0 && (
               <div className="flex justify-between text-xs font-bold text-danger">
                 <span>Balance due</span>
                 <span className="tabular-nums">₹{t.balance_due.toLocaleString("en-IN")}</span>

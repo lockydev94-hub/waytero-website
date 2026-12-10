@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, CheckCircle2, Gauge, ShieldCheck } from "lucide-react";
+import { useAdvanceEnabled } from "@/lib/usePaymentConfig";
 import {
   createSelfDriveBooking,
   quoteSelfDrive,
@@ -34,6 +35,8 @@ export default function SelfDriveBooking({
   initialPickup: string;
   initialReturn: string;
 }) {
+  // The advance line is only truthful while the platform collects advances.
+  const advanceEnabled = useAdvanceEnabled();
   const [pickup, setPickup] = useState(initialPickup);
   const [drop, setDrop] = useState(initialReturn);
   const [branch, setBranch] = useState("");
@@ -222,7 +225,7 @@ export default function SelfDriveBooking({
               </dd>
             </div>
             <p className="pt-1 text-xs leading-relaxed text-slate-500">
-              {quote.advance_percent < 100
+              {advanceEnabled && quote.advance_percent < 100
                 ? `${quote.advance_percent}% advance (${inr.format(
                     quote.advance_amount,
                   )}) confirms the booking; the balance and deposit are collected at hand-over.`

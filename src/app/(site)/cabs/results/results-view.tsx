@@ -1548,7 +1548,7 @@ function ResultsContent() {
                 className="w-full flex items-center justify-between text-[11px] font-extrabold uppercase tracking-[0.12em] text-ink-3"
               >
                 <span className="flex items-center gap-2">
-                  <RotateCcw className="h-3.5 w-3.5" /> Advance filter
+                  <RotateCcw className="h-3.5 w-3.5" /> More filters
                 </span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${showAdvance ? "rotate-180" : ""}`}
