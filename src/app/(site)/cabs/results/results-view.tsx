@@ -32,10 +32,9 @@ import {
   Car, Users, Luggage, MapPin, Navigation, Calendar, Clock,
   Info, ChevronRight, ChevronDown, Loader2, ShieldCheck, CheckCircle2,
   SearchX, ListFilter, RotateCcw, X, ArrowRight, Plus, Trash2, AlertTriangle,
-  Moon,
+  Moon, Zap, Headphones, ReceiptText,
 } from "lucide-react";
-import { Container, MotionStagger, MotionStaggerItem, Card, MotionGlow } from "@/components/ui";
-import Badge from "@/components/ui/Badge";
+import { Container, MotionStagger, MotionStaggerItem, MotionGlow } from "@/components/ui";
 import BookingAuthGate from "@/components/booking/BookingAuthGate";
 import BookingReviewModal from "@/components/booking/BookingReviewModal";
 import ProfileCompletionModal from "@/components/auth/ProfileCompletionModal";
@@ -43,6 +42,7 @@ import { cabService, type CabModelOption, type CabStopIn, type FareBreakdownItem
 import OutOfServiceAreaNotice from "@/components/forms/OutOfServiceAreaNotice";
 import PlaceAutocompleteInput from "@/components/forms/PlaceAutocompleteInput";
 import { useTaxConfig } from "@/lib/useTaxConfig";
+import { usePaymentConfig } from "@/lib/usePaymentConfig";
 import { cabUpfrontTaxNote } from "@/lib/taxConfig";
 import { outOfServiceArea } from "@/lib/serviceArea";
 import { citySlug, findCityBySlug } from "@/lib/citySlug";
@@ -1073,6 +1073,13 @@ function ResultsContent() {
     }, true);
   };
 
+  // The cheapest option on screen carries the "best price" mark.
+  const bestKey = filteredCategories.length
+    ? optionKey(
+        filteredCategories.reduce((a, b) => (Number(b.total) < Number(a.total) ? b : a)),
+      )
+    : null;
+
   const heading = `Cabs · ${TRIP_LABELS[tripType] ?? tripType}`;
   const sub = [pickup, routeDrop].filter(Boolean).join(" → ") || "Pick a route";
   // The fare engine charges night duty only on per-km categories (the card's
@@ -1709,10 +1716,38 @@ function ResultsContent() {
               </div>
             )}
 
+            {!loading && estimate && filteredCategories.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-white">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-200" />
+                    {TRIP_LABELS[tripType] ?? tripType}
+                  </span>
+                  <span className="text-[13px] font-semibold text-ink-3">
+                    {filteredCategories.length} vehicle{filteredCategories.length === 1 ? "" : "s"} available
+                  </span>
+                </div>
+                <label className="inline-flex items-center gap-2 rounded-xl border border-ink-7 bg-white px-3 py-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-ink-4">Sort by</span>
+                  <select
+                    value={sortMode}
+                    onChange={e => setSortMode(e.target.value as SortMode)}
+                    className="cursor-pointer appearance-none bg-transparent text-[13px] font-bold text-ink focus:outline-none"
+                  >
+                    <option value="recommended">Recommended</option>
+                    <option value="price_asc">Price — Low to High</option>
+                    <option value="price_desc">Price — High to Low</option>
+                  </select>
+                  <ChevronDown className="h-3.5 w-3.5 text-ink-4" />
+                </label>
+              </div>
+            )}
+
             {filteredCategories.map((cat) => (
               <CabCard
                 key={optionKey(cat)}
                 cat={cat}
+                isBest={bestKey === optionKey(cat)}
                 distanceKm={effectiveDistance ?? 0}
                 onBook={() => {
                   // The server has already said this trip type does not match the
@@ -2183,11 +2218,13 @@ function ResultsContent() {
 
 // ── Cab card ───────────────────────────────────────────────────────────────
 function CabCard({
-  cat, distanceKm, onBook,
+  cat, distanceKm, onBook, isBest = false,
 }: {
   cat: FareBreakdownItem;
   distanceKm: number;
   onBook: () => void;
+  /** Cheapest option in the current list — the card marks it. */
+  isBest?: boolean;
 }) {
   // Per migration 0049 — the distance-charge line is shaped by the
   // pricing rule's driver_allowance_type and the trip's trip_type:
@@ -2392,114 +2429,223 @@ function CabCard({
 
   const isCityPrice = cat.source === "city_specific";
 
+  // Advance collection is a platform switch, not a per-card fact: while it is
+  // off this card must not offer one (see lib/usePaymentConfig).
+  const payment = usePaymentConfig();
+  const advanceAmount =
+    payment.advanceEnabled && Number(cat.total) > 0
+      ? Math.max(1, Math.round((Number(cat.total) * payment.advancePercent) / 100))
+      : 0;
+
+  // What the customer is covered for: a package's own allowance, or the
+  // kilometres included in a per-km category's base fare.
+  const coveredHours = pkg ? Number(pkg.included_hours) : 0;
+  const coveredKm = pkg ? Number(pkg.included_km) : cat.minimum_km;
+  const extraKmRate = pkg ? Number(pkg.extra_km_rate) : Number(cat.per_km_rate);
+  const extraHourRate = pkg ? Number(pkg.extra_hour_rate) : 0;
+  const includedLine = pkg
+    ? `Covered for ${coveredHours} Hrs${coveredKm ? ` & ${coveredKm} Kms` : ""}`
+    : `Covered for ${coveredKm} Kms`;
+  const tollsIncluded = !!pkg?.toll_included && !!pkg?.parking_included;
+
+  const detailHref = cat.cab_model_slug
+    ? `/cabs/cars/${cat.cab_model_slug}`
+    : `/cabs/cars/category/${categorySlug(cat.category_name)}`;
+
   return (
-    <Card variant="premium" hover lift="sm" className="group mb-4">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        {/* Left: cab identity */}
-        <div className="flex items-start gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center flex-shrink-0 shadow-wt-primary group-hover:scale-110 group-hover:-rotate-3 transition-transform duration-300 overflow-hidden">
-            {cat.icon_url || cat.image_url ? (
+    <div className="mb-5 overflow-hidden rounded-2xl border border-ink-7 bg-white shadow-wt-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-wt-lg">
+      <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_280px]">
+        {/* ── Left: the car and what it covers ───────────────────── */}
+        <div className="p-5 lg:border-r lg:border-ink-8">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isBest && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                <Zap className="h-3 w-3" /> Hot deal
+              </span>
+            )}
+            <span className="rounded-md bg-ink px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+              {cat.category_name}
+            </span>
+          </div>
+
+          <div className="mt-3 flex h-28 items-center justify-center rounded-xl bg-gradient-to-b from-ink-9 to-white">
+            {cat.image_url || cat.icon_url ? (
               <Image
-                src={(cat.icon_url ?? cat.image_url) as string}
+                src={(cat.image_url ?? cat.icon_url) as string}
                 alt={cat.cab_model_name ?? cat.category_name ?? "Cab"}
-                width={56}
-                height={56}
-                className="h-full w-full object-cover"
+                width={220}
+                height={112}
+                className="h-24 w-auto object-contain"
               />
             ) : (
-              <Car className="h-7 w-7" />
+              <Car className="h-12 w-12 text-ink-4" />
             )}
           </div>
-          <div>
-            <h3 className="text-lg font-bold text-ink group-hover:text-primary-700 transition-colors">
-              <Link
-                href={
-                  cat.cab_model_slug
-                    ? `/cabs/cars/${cat.cab_model_slug}`
-                    : `/cabs/cars/category/${categorySlug(cat.category_name)}`
-                }
-                className="hover:text-primary-700 hover:underline"
-              >
-                {cat.cab_model_name ?? cat.category_name}
-              </Link>
-            </h3>
-            {(cat.cab_model_name || cat.vehicle_models) && (
-              <p className="text-xs text-ink-4 mt-0.5">
-                {cat.cab_model_name ? cat.category_name : cat.vehicle_models}
-              </p>
-            )}
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-4">
-              {cat.seating_capacity != null && (
-                <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" /> {cat.seating_capacity} seats</span>
-              )}
-              <span className="inline-flex items-center gap-1"><Luggage className="h-3.5 w-3.5" />
-                {pkg ? `${pkg.included_hours}h / ${pkg.included_km}km included` : `${cat.minimum_km} km included`}
+
+          <h3 className="mt-3 text-[17px] font-extrabold leading-snug text-ink">
+            <Link href={detailHref} className="hover:text-primary-700 hover:underline">
+              {cat.cab_model_name ?? cat.category_name}
+            </Link>
+          </h3>
+          {(cat.cab_model_name || cat.vehicle_models) && (
+            <p className="mt-0.5 text-xs text-ink-4">
+              {cat.cab_model_name ? cat.category_name : cat.vehicle_models}
+            </p>
+          )}
+
+          <div className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs text-ink-3">
+            {cat.seating_capacity != null && (
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="h-3.5 w-3.5 text-ink-4" /> {cat.seating_capacity} Seats
               </span>
-              {pkg && (
-                <span className="inline-flex items-center gap-1">
-                  <Info className="h-3.5 w-3.5" />
-                  {pkg.toll_included && pkg.parking_included
-                    ? "Toll & parking included"
-                    : "Toll & parking extra"}
-                </span>
-              )}
-              {!pkg && (
-                <span title="This category is not on the city's package card; it is priced per kilometre by the fare engine.">
-                  <Badge tone="info" size="sm" icon={<Info className="h-3 w-3" />}>
-                    Per-km fare
-                  </Badge>
-                </span>
-              )}
-              {isCityPrice ? (
-                <Badge tone="success" size="sm" icon={<ShieldCheck className="h-3 w-3" />}>
-                  City price
-                </Badge>
-              ) : (
-                <span title="This city has no custom pricing configured; the system default is being used.">
-                  <Badge tone="neutral" size="sm" icon={<Info className="h-3 w-3" />}>
-                    Default price
-                  </Badge>
-                </span>
-              )}
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <Luggage className="h-3.5 w-3.5 text-ink-4" /> {coveredKm} Km
+            </span>
+            <span
+              className="inline-flex items-center gap-1.5"
+              title="Prices come from this city's own rate card when it has one."
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-ink-4" />
+              {isCityPrice ? "City price" : "Default price"}
+            </span>
+            {pkg && (
+              <span className="inline-flex items-center gap-1.5">
+                <Info className="h-3.5 w-3.5 text-ink-4" />
+                {tollsIncluded ? "Toll included" : "Toll extra"}
+              </span>
+            )}
+          </div>
+
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-2 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+            <ShieldCheck className="h-3.5 w-3.5" /> {includedLine}
+          </div>
+        </div>
+
+        {/* ── Middle: the fare, line by line ─────────────────────── */}
+        <div className="p-5">
+          <div className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-ink-2">
+            <ReceiptText className="h-4 w-4 text-ink-4" /> Fare breakdown
+          </div>
+
+          <div className="mt-1.5 divide-y divide-ink-8">
+            {rows.map((row, i) => (
+              <div key={i} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+                <span className="text-ink-3">{row.label}</span>
+                <span className="flex-shrink-0 font-bold tabular-nums text-ink">{row.value}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-primary-50 px-3 py-2.5 ring-1 ring-primary-100">
+            <span className="text-[13px] font-extrabold text-ink">Total fare</span>
+            <span className="text-base font-extrabold tabular-nums text-primary-700">
+              {INR(cat.total)}
+            </span>
+          </div>
+          <div className="mt-1.5 text-[11px] text-ink-4">{cabUpfrontTaxNote(tax)}</div>
+
+          {(extraKmRate > 0 || extraHourRate > 0) && (
+            <div className="mt-4 rounded-lg border border-ink-8 bg-ink-9/50 p-3">
+              <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-ink-3">
+                <Info className="h-3.5 w-3.5" /> Additional usage rates
+              </div>
+              <div className="mt-1.5 space-y-1 text-xs text-ink-3">
+                {extraKmRate > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span>Extra km post {coveredKm} km</span>
+                    <span className="font-semibold tabular-nums text-ink">{INR(extraKmRate)}/km</span>
+                  </div>
+                )}
+                {extraHourRate > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span>Extra hour post {coveredHours}h</span>
+                    <span className="font-semibold tabular-nums text-ink">{INR(extraHourRate)}/hr</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <p className="mt-3 text-[11px] leading-relaxed text-ink-4">
+            <Info className="-mt-0.5 mr-1 inline h-3 w-3" />
+            {tollsIncluded
+              ? "Tolls and parking are included in this fare."
+              : "Tolls, parking and interstate taxes are extra as applicable."}
+          </p>
+        </div>
+
+        {/* ── Right: the price you pay ───────────────────────────── */}
+        <div className="flex flex-col bg-ink p-5 text-white">
+          {isBest && (
+            <div className="mx-auto inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-ink">
+              ★ Best price
+            </div>
+          )}
+
+          <div className="mt-3 text-center">
+            <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
+              Final price
+            </div>
+            <div className="mt-1 text-3xl font-extrabold tabular-nums">{INR(cat.total)}</div>
+            <div className="mt-0.5 text-[11px] text-white/60">
+              {tax.gstEnabled ? "Includes GST & driver allowance" : "Includes driver allowance"}
+            </div>
+          </div>
+
+          {advanceAmount > 0 && (
+            <button
+              type="button"
+              onClick={onBook}
+              className="mt-4 w-full rounded-xl bg-white px-3 py-2.5 text-left transition-transform hover:-translate-y-0.5"
+            >
+              <span className="block text-[13px] font-extrabold text-ink">
+                Pay advance: {INR(advanceAmount)}
+              </span>
+              <span className="block text-[10px] font-medium text-ink-4">
+                {Math.round(payment.advancePercent)}% now · Rest at pickup
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onBook}
+            className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left shadow-wt-accent transition-transform hover:-translate-y-0.5"
+            style={{ background: "linear-gradient(135deg,#F5821F,#EE6A16)" }}
+          >
+            <span>
+              <span className="block text-[13px] font-extrabold text-white">
+                Pay full: {INR(cat.total)}
+              </span>
+              <span className="block text-[10px] font-medium text-white/85">Instant confirmation</span>
+            </span>
+            <ArrowRight className="h-4 w-4 flex-shrink-0 text-white" />
+          </button>
+
+          <div className="mt-auto grid grid-cols-3 gap-1 border-t border-white/10 pt-3 text-center">
+            <div className="flex flex-col items-center gap-1">
+              <ShieldCheck className="h-4 w-4 text-emerald-300" />
+              <span className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/70">
+                Free cancellation
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-sky-300" />
+              <span className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/70">
+                No hidden charges
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1">
+              <Headphones className="h-4 w-4 text-white/70" />
+              <span className="text-[9px] font-bold uppercase leading-tight tracking-wide text-white/70">
+                24x7 support
+              </span>
             </div>
           </div>
         </div>
-
-        {/* Right: price */}
-        <div className="text-right">
-          <div className="text-3xl font-extrabold text-gradient-primary tracking-tight tabular-nums">{INR(cat.total)}</div>
-          <div className="text-[11px] text-ink-4 mt-1">{cabUpfrontTaxNote(tax)}</div>
-        </div>
       </div>
-
-      {/* Fare breakdown */}
-      <div className="mt-5 rounded-xl bg-ink-9/70 backdrop-blur-sm border border-ink-8 divide-y divide-ink-8">
-        {rows.map((row, i) => (
-          <div key={i} className="flex items-center justify-between px-4 py-2.5 text-sm gap-3">
-            <span className="text-ink-3">{row.label}</span>
-            <span className="font-semibold text-ink tabular-nums flex-shrink-0">{row.value}</span>
-          </div>
-        ))}
-        <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-primary-50/40 to-accent-50/30">
-          <span className="text-sm font-bold text-ink">Estimated total</span>
-          <span className="text-lg font-extrabold text-gradient-primary tabular-nums">{INR(cat.total)}</span>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 text-xs text-ink-4">
-          <Info className="h-3.5 w-3.5" /> Exact fare confirmed by the driver/partner at pickup.
-        </div>
-        <button
-          type="button"
-          onClick={onBook}
-          className="inline-flex items-center gap-1.5 h-11 px-6 rounded-xl text-white font-bold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-wt-accent hover:shadow-wt-glow-accent"
-          style={{ background: "linear-gradient(135deg,#F05A22,#E04A12)" }}
-        >
-          Book now <ChevronRight className="h-4 w-4" />
-        </button>
-      </div>
-    </Card>
+    </div>
   );
 }
 
