@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   ArrowRight,
   Car,
@@ -32,6 +32,8 @@ import {
 import { absoluteImage, appUrl, toMetadata } from "@/services/seoService";
 import { BRAND } from "@/lib/brand";
 import { categorySlug } from "@/lib/cabFleet";
+import { fetchCabCities } from "@/lib/cabCity";
+import { citySlug } from "@/lib/citySlug";
 
 // ============================================================
 // /destinations/[slug] — one place, sold as a trip.
@@ -82,7 +84,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DestinationPage({ params }: Props) {
   const { slug } = await params;
   const d = await getDestination(slug);
-  if (!d) notFound();
+  if (!d) {
+    // Retired /destinations/{city} family: those URLs pointed at "places we
+    // drive to from {city}", which is now /destinations. Rather than 404 a
+    // URL Google still has indexed, send a city name to that city's published
+    // rate card — the closest live page for the same intent. Unknown slugs
+    // stay 404s so typos and broken inbound links don't quietly "succeed".
+    const cities = await fetchCabCities();
+    if (cities.some((c) => citySlug(c.name) === slug)) {
+      permanentRedirect(`/cabs/prices/${slug}`);
+    }
+    notFound();
+  }
 
   const city = d.distance.from_city;
   // Every cab CTA on this page deep-links into the live results page with the
