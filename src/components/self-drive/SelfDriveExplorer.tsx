@@ -2,8 +2,8 @@
 
 // ============================================================
 // WAYTERO — SELF-DRIVE CAR PICKER
-// The price is per 24-hour day, kilometres are unlimited, and the refundable
-// deposit is shown next to the day rate so it is never a surprise at hand-over.
+// The price is per 24-hour day with a km allowance included; the extra-km and
+// extra-hour rates are shown on every car, as is the refundable deposit.
 // ============================================================
 
 import Image from "next/image";
@@ -92,7 +92,8 @@ export default function SelfDriveExplorer({ cars }: { cars: SelfDriveCar[] }) {
           ) : (
             <>
               <strong className="text-slate-700">{days} rental day{days > 1 ? "s" : ""}</strong>{" "}
-              · each day is 24 hours from hand-over · unlimited kilometres · ₹5,000
+              · each day is 24 hours from hand-over and includes the car's km
+              allowance · extra km and hours are billed at the car's rates ·
               refundable deposit
             </>
           )}
@@ -153,7 +154,7 @@ export default function SelfDriveExplorer({ cars }: { cars: SelfDriveCar[] }) {
                     </span>
                   ) : null}
                   <span className="inline-flex items-center gap-1">
-                    <Gauge className="h-3.5 w-3.5" /> Unlimited km
+                    <Gauge className="h-3.5 w-3.5" /> {car.included_km_per_day} km/day
                   </span>
                 </div>
 
@@ -169,6 +170,10 @@ export default function SelfDriveExplorer({ cars }: { cars: SelfDriveCar[] }) {
                     <span className="text-slate-700">
                       {inr.format(car.security_deposit)}
                     </span>
+                  </div>
+                  <div className="mt-1 border-t border-slate-200 pt-1 text-xs text-slate-500">
+                    {car.included_km_per_day} km/day included · extra{" "}
+                    {inr.format(car.extra_km_rate)}/km · {inr.format(car.extra_hour_rate)}/hour
                   </div>
                 </div>
 

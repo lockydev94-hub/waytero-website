@@ -120,6 +120,12 @@ export default function SelfDriveBooking({
             </dd>
           </div>
           <div className="flex justify-between">
+            <dt className="text-emerald-800">Km included</dt>
+            <dd className="font-bold text-emerald-950">
+              {created.included_km_total} km ({created.included_km_per_day}/day)
+            </dd>
+          </div>
+          <div className="flex justify-between">
             <dt className="text-emerald-800">Refundable deposit</dt>
             <dd className="font-bold text-emerald-950">
               {inr.format(created.security_deposit)}
@@ -158,9 +164,13 @@ export default function SelfDriveBooking({
           </div>
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-          <Gauge className="mr-1 inline h-3.5 w-3.5" /> Unlimited km
+          <Gauge className="mr-1 inline h-3.5 w-3.5" /> {car.included_km_per_day} km/day
         </span>
       </div>
+      <p className="mt-2 text-xs text-slate-500">
+        Extra km ₹{car.extra_km_rate}/km · extra hour ₹{car.extra_hour_rate}/hour,
+        billed at return.
+      </p>
 
       <div className="mt-5 space-y-3">
         <label className="block">
@@ -208,6 +218,14 @@ export default function SelfDriveBooking({
               </dt>
               <dd className="font-bold text-slate-900">
                 {inr.format(quote.rental_amount)}
+              </dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-slate-500">
+                Km included ({quote.included_km_per_day}/day)
+              </dt>
+              <dd className="font-semibold text-slate-700">
+                {quote.included_km_total} km
               </dd>
             </div>
             <div className="flex justify-between">
@@ -276,6 +294,10 @@ export default function SelfDriveBooking({
         <p className="flex items-center gap-1.5">
           <CalendarClock className="h-3.5 w-3.5" /> The clock starts at hand-over,
           so a late pick-up costs you nothing.
+        </p>
+        <p className="flex items-center gap-1.5">
+          <Gauge className="h-3.5 w-3.5" /> {car.included_km_per_day} km/day included ·
+          extra ₹{car.extra_km_rate}/km · extra hour ₹{car.extra_hour_rate}
         </p>
       </div>
     </div>

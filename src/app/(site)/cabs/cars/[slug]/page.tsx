@@ -563,7 +563,7 @@ export default async function CabModelPage({
                     {inr(detail.self_drive.per_day_price)}/day
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-ink-3">
-                    The same car without a driver — unlimited kilometres,
+                    The same car without a driver — daily km allowance included,
                     refundable security deposit of{" "}
                     {inr(detail.self_drive.security_deposit)}, and a
                     {detail.self_drive.transmission === "AUTOMATIC"

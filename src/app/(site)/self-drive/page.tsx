@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // second copy rendered as "… | WayTero | WayTero".
   title: "Self-Drive Car Rental in Bhubaneswar",
   description:
-    "Self-drive car rental in Bhubaneswar — unlimited km, ₹5,000 refundable deposit, from ₹2,000/day. Book a 5- or 7-seater, Verna, XL6, Grand Vitara or Thar.",
+    "Self-drive car rental in Bhubaneswar — 200 km/day included, clear extra-km and hourly rates, ₹5,000 refundable deposit, from ₹2,000/day. Book a 5- or 7-seater, Verna, XL6, Grand Vitara or Thar.",
   keywords: [
     "self drive car rental Bhubaneswar",
     "car rental without driver Bhubaneswar",
@@ -26,7 +26,7 @@ const STEPS = [
   {
     icon: KeyRound,
     title: "Pick your car and dates",
-    body: "Choose a car, a pick-up time and a return time. A rental day is 24 hours and kilometres are unlimited.",
+    body: "Choose a car, a pick-up time and a return time. Each 24-hour rental day includes a km allowance (200 km by default); extra km and hours are billed at the car's own rates.",
   },
   {
     icon: FileCheck2,
@@ -46,7 +46,7 @@ const STEPS = [
 ];
 
 const INCLUDED = [
-  "Unlimited kilometres — no per-km bill",
+  "200 km included every rental day",
   "24-hour rental days, clocked from hand-over",
   "Comprehensive insurance as required by law",
   "24×7 roadside assistance from the partner",
@@ -57,6 +57,7 @@ const EXCLUDED = [
   "Fuel — return the car at the same level",
   "Tolls, parking and traffic challans",
   "Damage beyond insurance cover and the excess",
+  "Extra km beyond the daily allowance",
   "Late return beyond the booked time",
   "Doorstep delivery, where requested",
 ];
@@ -64,7 +65,7 @@ const EXCLUDED = [
 const FAQS = [
   {
     q: "How is the rent calculated?",
-    a: "Per 24-hour day, starting when the car is handed over — not when you booked it. A part day counts as a full day. Kilometres are unlimited, so the bill depends only on time.",
+    a: "Per 24-hour day, starting when the car is handed over — not when you booked it. A part day counts as a full day. Each day includes 200 km (or the allowance shown on the car); kilometres beyond that are charged at the car's per-km rate, and extra hours at its hourly rate.",
   },
   {
     q: "Is a security deposit required?",
@@ -105,20 +106,20 @@ export default async function SelfDrivePage() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider">
-              <Gauge className="h-3.5 w-3.5" /> Unlimited kilometres
+              <Gauge className="h-3.5 w-3.5" /> 200 km included every day
             </span>
             <h1 className="mt-5 text-4xl font-black leading-tight tracking-tight sm:text-5xl">
               Self-drive car rental in Bhubaneswar
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Take the wheel. Pay by the day, drive as far as you like, and hand
-              the car back when you are done. Cars from ₹2,000 a day with a
-              refundable ₹5,000 deposit.
+              Take the wheel. Pay by the day, with 200 km included every day,
+              and hand the car back when you are done. Cars from ₹2,000 a day
+              with a refundable ₹5,000 deposit.
             </p>
             <div className="mt-7 flex flex-wrap gap-3 text-sm">
               {[
                 ["₹2,000", "starting per day"],
-                ["24 h", "per rental day"],
+                ["200 km", "included per day"],
                 ["₹5,000", "refundable deposit"],
                 ["21+", "with a valid licence"],
               ].map(([value, label]) => (

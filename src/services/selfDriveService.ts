@@ -1,7 +1,8 @@
 // ============================================================
 // WAYTERO CUSTOMER — SELF-DRIVE CAR RENTAL
 // Doc Ref: Backend/app/modules/admin/public_self_drive_api.py
-// Kilometres are unlimited; the price is per 24-hour day from pick-up.
+// The price is per 24-hour day from pick-up; each day includes a km
+// allowance, and extra km/hours are billed at the car's own rates.
 // ============================================================
 
 import { API_BASE } from "@/lib/apiBase";
@@ -18,7 +19,10 @@ export interface SelfDriveCar {
   luggage_capacity: number | null;
   description: string | null;
   per_day_price: number;
+  included_km_per_day: number;
+  extra_km_rate: number;
   extra_hour_rate: number;
+  included_hours_per_day: number;
   security_deposit: number;
   minimum_days: number;
   city_id: number | null;
@@ -38,12 +42,17 @@ export interface SelfDriveQuote {
   car_name: string;
   days: number;
   per_day_price: number;
+  included_km_per_day: number;
+  included_km_total: number;
+  extra_km_rate: number;
+  included_hours_per_day: number;
+  extra_hour_rate: number;
   rental_amount: number;
   security_deposit: number;
   advance_percent: number;
   advance_amount: number;
   total_payable_at_handover: number;
-  km_policy: "UNLIMITED";
+  km_policy: string;
   terms: string;
 }
 
@@ -53,7 +62,7 @@ export interface SelfDriveSettings {
   default_deposit: number;
   advance_percent: number;
   terms: string;
-  km_policy: "UNLIMITED";
+  km_policy: string;
 }
 
 export interface CreatedSelfDriveBooking {
@@ -63,13 +72,18 @@ export interface CreatedSelfDriveBooking {
   status: string;
   days: number;
   per_day_price: number;
+  included_km_per_day: number;
+  included_km_total: number;
+  extra_km_rate: number;
+  included_hours_per_day: number;
+  extra_hour_rate: number;
   rental_amount: number;
   security_deposit: number;
   advance_amount: number;
   total_payable_at_handover: number;
   pickup_at: string;
   return_due_at: string;
-  km_policy: "UNLIMITED";
+  km_policy: string;
   message: string;
 }
 

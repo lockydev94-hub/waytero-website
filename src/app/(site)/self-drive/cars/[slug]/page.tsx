@@ -34,7 +34,7 @@ export async function generateMetadata({
     title: car.seo_title || `${car.name} Self-Drive Rental in Bhubaneswar`,
     description:
       car.seo_description ||
-      `Rent a ${car.name} for self-drive in Bhubaneswar at ₹${car.per_day_price}/day. Unlimited kilometres, ₹${car.security_deposit} refundable deposit.`,
+      `Rent a ${car.name} for self-drive in Bhubaneswar at ₹${car.per_day_price}/day. ${car.included_km_per_day} km/day included, ₹${car.extra_km_rate}/km extra, ₹${car.security_deposit} refundable deposit.`,
     keywords: car.seo_keywords?.split(",").map((k) => k.trim()),
     alternates: { canonical: `/self-drive/cars/${car.slug}` },
   };
@@ -130,7 +130,11 @@ export default async function SelfDriveCarPage({
                       label: "Fuel",
                       value: car.fuel_type ?? "—",
                     },
-                    { icon: Gauge, label: "Kilometres", value: "Unlimited" },
+                    {
+                      icon: Gauge,
+                      label: "Km included",
+                      value: `${car.included_km_per_day} km/day`,
+                    },
                   ].map((item) => (
                     <div
                       key={item.label}
@@ -178,8 +182,12 @@ export default async function SelfDriveCarPage({
                 What the day rate covers
               </h2>
               <div className="mt-3 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
-                <p>✅ Unlimited kilometres, no per-km bill</p>
+                <p>✅ {car.included_km_per_day} km included per rental day</p>
                 <p>✅ 24-hour rental day from hand-over</p>
+                <p>
+                  📏 Extra km billed at ₹{car.extra_km_rate}/km, extra hours at ₹
+                  {car.extra_hour_rate}/hour
+                </p>
                 <p>✅ Comprehensive insurance</p>
                 <p>✅ Roadside assistance</p>
                 <p>⛽ Fuel: same-to-same</p>
