@@ -167,6 +167,20 @@ export default async function DestinationPage({ params }: Props) {
             "@type": "TouristTrip",
             name: t.package_name,
             url: `${appUrl()}/tours/${t.slug}`,
+            ...(t.short_description
+              ? { description: t.short_description }
+              : {}),
+            provider: { "@id": `${appUrl()}/#organization` },
+            ...(t.starting_price != null && t.starting_price > 0
+              ? {
+                  offers: {
+                    "@type": "Offer",
+                    priceCurrency: "INR",
+                    price: t.starting_price,
+                    url: `${appUrl()}/tours/${t.slug}`,
+                  },
+                }
+              : {}),
           })),
         }
       : {}),

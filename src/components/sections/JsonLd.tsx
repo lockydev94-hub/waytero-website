@@ -212,8 +212,14 @@ export function placeCabSchema(opts: {
     itemOffered: {
       "@type": "Service",
       name: `Cab hire from ${category}`,
+      // Each quoted class is a service at this airport/station, so it carries
+      // its own description and place instead of a bare name.
+      description: `${category} cab with driver from ${opts.name}`,
       serviceType: "Taxi",
       provider: { "@id": `${appUrl()}/#organization` },
+      ...(opts.city_name
+        ? { areaServed: { "@type": "City", name: opts.city_name } }
+        : {}),
     },
   }));
   return {

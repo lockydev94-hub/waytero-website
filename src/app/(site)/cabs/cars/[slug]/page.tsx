@@ -248,8 +248,10 @@ export default async function CabModelPage({
     "@type": "Service",
     "@id": `${appUrl()}${path}#service`,
     name: `${model.name} ${noun} with driver in ${city_name}`,
+    // `||`, not `??`: an admin-saved empty string is just as empty as null and
+    // used to ship a Service with no description at all.
     description:
-      model.description ??
+      model.description ||
       `${model.name} ${noun.toLowerCase()} hire in ${city_name} with a verified driver.`,
     category: `${categoryLabelName} ${noun.toLowerCase()}`,
     serviceType: `${noun} hire with driver`,
