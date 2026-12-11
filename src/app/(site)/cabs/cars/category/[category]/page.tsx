@@ -273,15 +273,19 @@ export default async function CabCategoryPage({
           reviews: reviews?.items ?? null,
         })}
       />
-      <JsonLd
-        data={itemList(
-          `${category.name} cars in ${cityName}`,
-          category.cars.map((c) => ({
-            name: c.model.name,
-            path: `/cabs/cars/${c.model.slug}`,
-          })),
-        )}
-      />
+      {/* An ItemList with no items is invalid schema, not an empty list. A
+          category with no cars published here simply omits it. */}
+      {category.cars.length > 0 && (
+        <JsonLd
+          data={itemList(
+            `${category.name} cars in ${cityName}`,
+            category.cars.map((c) => ({
+              name: c.model.name,
+              path: `/cabs/cars/${c.model.slug}`,
+            })),
+          )}
+        />
+      )}
       <JsonLd data={faqPageSchema(faqs)} />
 
       <Section className="pt-6">

@@ -3,17 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import BlogPostPage from "./blog-post";
 import { publicBlogService } from "@/services/publicBlog";
-import {
-  STATIC_SEO,
-  absoluteImage,
-  appUrl,
-  toMetadata,
-  type SeoContent,
-} from "@/services/seoService";
-import JsonLd, {
-  breadcrumbList,
-  webPageSchema,
-} from "@/components/sections/JsonLd";
+import { STATIC_SEO, toMetadata, type SeoContent } from "@/services/seoService";
 
 // ── Page-level SEO (SSR) — DB-driven with static fallback ────────────────
 // Uses the blog post's own seo_title/seo_description/seo_keywords (admin →
@@ -63,49 +53,13 @@ export default async function BlogPostDetailsPage({ params }: Props) {
   const { slug } = await params;
   const post = await publicBlogService.getPost(slug);
   if (!post) notFound();
-
-  // Article + WebPage + BreadcrumbList. Without these the post was the one
-  // content page on the site with no page-level entity at all, so Google saw
-  // an orphan document that only inherited the root Organization graph.
-  const path = `/blog/${post.slug}`;
-  const url = `${appUrl()}${path}`;
-  const description =
-    post.seo_description?.trim() ||
-    post.excerpt?.slice(0, 320) ||
-    `${post.title} — an Odisha travel guide from the WayTero team.`;
-  const image = absoluteImage(post.featured_image_url);
-  const article = {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    "@id": `${url}#article`,
-    headline: post.title,
-    description,
-    url,
-    mainEntityOfPage: { "@id": `${url}#webpage` },
-    image: [image],
-    inLanguage: "en-IN",
-    ...(post.author_name
-      ? { author: { "@type": "Person", name: post.author_name } }
-      : { author: { "@id": `${appUrl()}/#organization` } }),
-    publisher: { "@id": `${appUrl()}/#organization` },
-    ...(post.published_at ? { datePublished: post.published_at } : {}),
-    ...(post.updated_at ? { dateModified: post.updated_at } : {}),
-  };
-
+  // Article/BlogPosting + WebPage + BreadcrumbList are emitted by
+  // `blog-post.tsx` (it is server-rendered, so crawlers see them in the
+  // initial HTML). Adding a second copy here produced two entities with the
+  // same @id, which is what the schema audit flagged.
   return (
-    <>
-      <JsonLd data={webPageSchema({ name: post.title, description, path, image, type: "WebPage" })} />
-      <JsonLd data={article} />
-      <JsonLd
-        data={breadcrumbList([
-          { name: "Home", path: "/" },
-          { name: "Blog", path: "/blog" },
-          { name: post.title, path },
-        ])}
-      />
-      <Suspense fallback={null}>
-        <BlogPostPage initialPost={post} />
-      </Suspense>
-    </>
+    <Suspense fallback={null}>
+      <BlogPostPage initialPost={post} />
+    </Suspense>
   );
 }

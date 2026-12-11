@@ -5,7 +5,6 @@ import {
 import PageHero from "@/components/sections/PageHero";
 import ProseBand from "@/components/sections/ProseBand";
 import LandingStatsStrip from "@/components/landing/LandingStatsStrip";
-import JsonLd from "@/components/sections/JsonLd";
 import { getPageBody, resolvePage, sourceNote } from "@/lib/pageBody";
 import { getDesk } from "@/lib/desk";
 import { PAGE_BODIES } from "@/content/pageBodies";
@@ -79,18 +78,10 @@ export default async function PressPage() {
 
   return (
     <>
+      {/* The press description and desk email reach crawlers through the
+          WebPage node StaticPageSeo emits; a page-local Organization node had
+          no url and competed with the canonical #organization entity. */}
       <StaticPageSeo pageKey="press" path="/press" name="Press & Media" crumb="Press" />
-      {page.description && (
-        <JsonLd
-          data={{
-            "@context": "https://schema.org",
-            "@type": "Organization",
-            name: "WayTero",
-            description: page.description,
-            email: desk.email,
-          }}
-        />
-      )}
 
       <PageHero
         eyebrow={page.eyebrow ?? "For journalists"}
