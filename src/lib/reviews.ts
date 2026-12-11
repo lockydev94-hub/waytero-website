@@ -31,6 +31,10 @@ export async function fetchGuestReviews(
     categoryId?: number;
     /** One cab model, matched through the booking's vehicle assignment. */
     modelId?: number;
+    /** One tour package, matched through the booking's TOUR service line. */
+    tourPackageId?: number;
+    /** One hotel, matched through the booking's HOTEL service line. */
+    hotelId?: number;
     /** Whole site by default; CAB / HOTEL / TOUR narrows it. */
     serviceType?: "CAB" | "HOTEL" | "TOUR" | "OTHER";
     limit?: number;
@@ -42,6 +46,9 @@ export async function fetchGuestReviews(
   if (params.categoryId)
     qs.set("vehicle_category_id", String(params.categoryId));
   if (params.modelId) qs.set("cab_model_id", String(params.modelId));
+  if (params.tourPackageId)
+    qs.set("tour_package_id", String(params.tourPackageId));
+  if (params.hotelId) qs.set("hotel_id", String(params.hotelId));
   if (params.serviceType) qs.set("service_type", params.serviceType);
   qs.set("limit", String(params.limit ?? 5));
   try {

@@ -13,9 +13,14 @@ import {
 } from "@/services/seoService";
 import JsonLd, {
   breadcrumbList,
+  ratingNode,
+  reviewNodes,
   touristTripSchema,
   webPageSchema,
 } from "@/components/sections/JsonLd";
+import GuestReviews from "@/components/sections/GuestReviews";
+import { Container } from "@/components/ui";
+import { fetchGuestReviews } from "@/lib/reviews";
 
 // ── Page-level SEO (SSR) — derived from the package with static fallback ─
 // Tour packages have no per-package SEO fields in the DB, so the metadata
@@ -151,6 +156,12 @@ export default async function TourDetailsPage({ params }: Props) {
   }
   if (!tour?.package_name) notFound();
 
+  // Approved feedback on bookings that actually included this package. Null
+  // means none, and the page then carries no rating rather than a fake one.
+  const reviews = tour.id
+    ? await fetchGuestReviews({ tourPackageId: tour.id, limit: 6 })
+    : null;
+
   // Structured data is server-rendered so crawlers see it in the initial
   // HTML. A tour package is a booked Service, not a retail Product: marking
   // it Product made Search Console ask for shipping, return-policy and review
@@ -202,6 +213,15 @@ export default async function TourDetailsPage({ params }: Props) {
       : {}),
     provider: { "@id": `${appUrl()}/#organization` },
     ...(offer ? { offers: offer } : {}),
+    ...(reviews
+      ? {
+          aggregateRating: ratingNode(
+            reviews.average_rating,
+            reviews.total_reviews,
+          ),
+          review: reviewNodes(reviews.items),
+        }
+      : {}),
   };
   const tripJsonLd = touristTripSchema({
     name: tour.package_name,
@@ -232,6 +252,14 @@ export default async function TourDetailsPage({ params }: Props) {
       <Suspense fallback={null}>
         <TourDetailPage initialTour={tour as unknown as PublicTourPackage} />
       </Suspense>
+      {reviews && (
+        <Container className="pb-4">
+          <GuestReviews
+            summary={reviews}
+            subject={`the ${tour.package_name} tour`}
+          />
+        </Container>
+      )}
     </>
   );
 }

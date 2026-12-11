@@ -155,14 +155,27 @@ export default async function CabModelPage({
   const av = await getAvailability();
   if (!serviceVisible(av, "CAB")) notFound();
 
-  const [routes, tours, reviews, tax] = await Promise.all([
+  // Approved feedback on bookings whose assigned vehicle was this exact car.
+  // Exact-model reviews are rare (they need a vehicle assignment), so the
+  // class aggregate stands in when the car itself has none — it is real
+  // feedback on the same Sedan/SUV product, disclosed as the class rating in
+  // the block below rather than passed off as this car's own.
+  const modelReviews = await fetchCabReviews({
+    cityId: detail.city_id,
+    modelId: detail.model.id,
+  });
+  const [routes, tours, classReviews, tax] = await Promise.all([
     fetchFleetRoutes(detail.city_name),
     fetchFleetTours(detail.city_id),
-    // Approved feedback on bookings whose assigned vehicle was this exact
-    // car. Null means none — the page then carries no rating at all.
-    fetchCabReviews({ cityId: detail.city_id, modelId: detail.model.id }),
+    modelReviews
+      ? Promise.resolve(null)
+      : fetchCabReviews({
+          cityId: detail.city_id,
+          categoryId: detail.category_id,
+        }),
     fetchTaxConfig(),
   ]);
+  const reviews = modelReviews ?? classReviews;
 
   const { model, city_name, category_name } = detail;
   const categoryLabelName = categoryLabel(category_name);
@@ -734,7 +747,11 @@ export default async function CabModelPage({
           {reviews && (
             <GuestReviews
               summary={reviews}
-              subject={`the ${model.name}`}
+              subject={
+                modelReviews
+                  ? `the ${model.name}`
+                  : `the ${categoryLabelName} class`
+              }
             />
           )}
 

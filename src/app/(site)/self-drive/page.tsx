@@ -6,6 +6,12 @@ import {
   fetchSelfDriveSettings,
 } from "@/services/selfDriveService";
 import SelfDriveExplorer from "@/components/self-drive/SelfDriveExplorer";
+import JsonLd, {
+  breadcrumbList,
+  faqPageSchema,
+  serviceSchema,
+  webPageSchema,
+} from "@/components/sections/JsonLd";
 
 export const metadata: Metadata = {
   // No "| WayTero" here: the root layout's title template appends it, and a
@@ -95,8 +101,41 @@ export default async function SelfDrivePage() {
     fetchSelfDriveSettings(),
   ]);
 
+  const prices = cars.map((c) => Number(c.per_day_price)).filter((n) => n > 0);
+
   return (
     <>
+      {/* Page entity + trail + the FAQs rendered below, so the self-drive hub
+          is no longer the only commercial page without structured data. */}
+      <JsonLd
+        data={webPageSchema({
+          name: "Self-Drive Car Rental in Bhubaneswar",
+          description:
+            "Self-drive car rental in Bhubaneswar with a daily km allowance, published extra-km and hourly rates, and a refundable security deposit.",
+          path: "/self-drive",
+        })}
+      />
+      <JsonLd
+        data={serviceSchema({
+          name: "Self-drive car rental in Bhubaneswar",
+          description:
+            "Rent a car without a driver in Bhubaneswar — daily km allowance, transparent extra-km rates and a refundable deposit.",
+          path: "/self-drive",
+          areaName: "Bhubaneswar",
+          serviceType: "Self-drive car rental",
+          offer:
+            prices.length > 0
+              ? { lowPrice: Math.min(...prices), offerCount: prices.length }
+              : null,
+        })}
+      />
+      <JsonLd data={faqPageSchema(FAQS.map((f) => ({ question: f.q, answer: f.a })))} />
+      <JsonLd
+        data={breadcrumbList([
+          { name: "Home", path: "/" },
+          { name: "Self-drive", path: "/self-drive" },
+        ])}
+      />
       {/* ── Hero ───────────────────────────────────────────────── */}
       <section className="relative overflow-hidden bg-slate-950 pb-16 pt-28 text-white sm:pb-20 sm:pt-32">
         <div

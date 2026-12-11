@@ -14,8 +14,11 @@ import {
 } from "@/services/seoService";
 import JsonLd, {
   breadcrumbList,
+  ratingNode,
+  reviewNodes,
   webPageSchema,
 } from "@/components/sections/JsonLd";
+import { fetchGuestReviews } from "@/lib/reviews";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
@@ -106,10 +109,40 @@ export default async function HotelDetailsPage({ params }: Props) {
     ...hotel.room_categories.map((r) => r.base_price).filter((p) => p > 0),
     Number.POSITIVE_INFINITY,
   );
+  // Published guest feedback on stays at this hotel, if any. The hotel row
+  // carries its own aggregate; live approved reviews are the better source
+  // because they also give Google the individual Review nodes.
+  const hotelReviews = hotel.id
+    ? await fetchGuestReviews({ hotelId: hotel.id, limit: 6 })
+    : null;
   const pageUrl = `${appUrl()}/hotels/${slug}`;
   const images = hotel.images.length
     ? hotel.images.map((src) => absoluteImage(src))
     : [absoluteImage(null)];
+  // Rating source, in order: approved reviews on real stays, then the
+  // hotel's own stored aggregate. Nothing at all when neither exists — a
+  // fabricated block would be a Google policy violation, not a fallback.
+  const rating =
+    hotelReviews && hotelReviews.total_reviews > 0
+      ? {
+          aggregateRating: ratingNode(
+            hotelReviews.average_rating,
+            hotelReviews.total_reviews,
+          ),
+          review: reviewNodes(hotelReviews.items),
+        }
+      : hotel.total_reviews > 0 && hotel.average_rating > 0
+        ? {
+            aggregateRating: {
+              "@type": "AggregateRating",
+              ratingValue: hotel.average_rating,
+              reviewCount: hotel.total_reviews,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          }
+        : {};
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Hotel",
@@ -142,16 +175,7 @@ export default async function HotelDetailsPage({ params }: Props) {
       : {}),
     priceRange:
       Number.isFinite(minPrice) ? `₹${Math.round(minPrice)}+ per night` : undefined,
-    aggregateRating:
-      hotel.total_reviews > 0 && hotel.average_rating > 0
-        ? {
-            "@type": "AggregateRating",
-            ratingValue: hotel.average_rating,
-            reviewCount: hotel.total_reviews,
-            bestRating: 5,
-            worstRating: 1,
-          }
-        : undefined,
+    ...rating,
   };
 
   const seo = await seoForHotel(hotel);

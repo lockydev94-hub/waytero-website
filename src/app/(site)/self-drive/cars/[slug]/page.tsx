@@ -8,6 +8,11 @@ import {
   fetchSelfDriveSettings,
 } from "@/services/selfDriveService";
 import SelfDriveBooking from "@/components/self-drive/SelfDriveBooking";
+import JsonLd, {
+  breadcrumbList,
+  webPageSchema,
+} from "@/components/sections/JsonLd";
+import { absoluteImage, appUrl } from "@/services/seoService";
 
 export const dynamicParams = true;
 export const revalidate = 600;
@@ -58,8 +63,73 @@ export default async function SelfDriveCarPage({
   const pickup = query.pickup || istDateInput(1);
   const drop = query.return || istDateInput(2);
 
+  // One car, one bookable offer. Price and allowance come from the same
+  // record the booking widget quotes, so the markup cannot advertise a rate
+  // checkout will not honour. Image falls back to the site-wide card.
+  const path = `/self-drive/cars/${car.slug}`;
+  const url = `${appUrl()}${path}`;
+  const pageDescription =
+    car.seo_description?.trim() ||
+    car.description?.slice(0, 320) ||
+    `Rent a ${car.name} for self-drive in ${car.city_name ?? "Bhubaneswar"} at ₹${car.per_day_price}/day, ${car.included_km_per_day} km/day included.`;
+  const carJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    "@id": `${url}#product`,
+    name: car.name,
+    description: pageDescription,
+    url,
+    image: [absoluteImage(car.image_url)],
+    category: "Self-drive car rental",
+    brand: car.brand
+      ? { "@type": "Brand", name: car.brand }
+      : { "@id": `${appUrl()}/#organization` },
+    offers: {
+      "@type": "Offer",
+      priceCurrency: "INR",
+      price: car.per_day_price,
+      url,
+      availability:
+        car.vehicle_count > 0
+          ? "https://schema.org/InStock"
+          : "https://schema.org/OutOfStock",
+      seller: { "@id": `${appUrl()}/#organization` },
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: car.per_day_price,
+        priceCurrency: "INR",
+        unitCode: "DAY",
+      },
+    },
+    ...(car.seating_capacity
+      ? {
+          additionalProperty: {
+            "@type": "PropertyValue",
+            name: "Seating capacity",
+            value: car.seating_capacity,
+          },
+        }
+      : {}),
+  };
+
   return (
     <div className="bg-slate-50 pb-16 pt-24 sm:pt-28">
+      <JsonLd
+        data={webPageSchema({
+          name: car.seo_title || `${car.name} Self-Drive Rental`,
+          description: pageDescription,
+          path,
+          image: car.image_url,
+        })}
+      />
+      <JsonLd data={carJsonLd} />
+      <JsonLd
+        data={breadcrumbList([
+          { name: "Home", path: "/" },
+          { name: "Self-drive", path: "/self-drive" },
+          { name: car.name, path },
+        ])}
+      />
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <Link
           href="/self-drive"

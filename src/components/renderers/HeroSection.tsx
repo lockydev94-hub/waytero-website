@@ -38,8 +38,8 @@ import type { PublicCity, PublicTripType } from "@/services/cabService";
  *
  * Every visible string and asset is admin-authored (CMS → Homepage → Hero):
  *   variant_tag        → badge text
- *   headline           → "Explore Odisha with|WayTero" — the part after the pipe
- *                        prints in the accent colour
+ *   headline           → "WayTero —|Cab Booking in Bhubaneswar, Odisha" — the
+ *                        part after the pipe prints in the accent colour
  *   subheadline        → paragraph under it
  *   cta_text/link      → the strip's second tab (defaults to tour packages)
  *   background_image_url / mobile_image_url → hero photo
@@ -78,8 +78,9 @@ const DEFAULT_CAR = "/assets/homepage/01-hero/glossy-white-sedan-with-waytero-ba
 
 // Defaults are Bhubaneswar-first like the rest of the site: the business sells
 // cabs from the city and tours inside Odisha, so the fallback must not outrank
-// the CMS copy for a national query it cannot serve.
-const DEFAULT_HEADLINE = "Explore Odisha with|WayTero";
+// the CMS copy for a national query it cannot serve. The brand leads the
+// headline, matching the homepage <title> exactly.
+const DEFAULT_HEADLINE = "WayTero —|Cab Booking in Bhubaneswar, Odisha";
 const DEFAULT_SUBHEADLINE =
   "Book reliable cabs for every journey and discover handpicked tour packages across Odisha.";
 const DEFAULT_EYEBROW = "Odisha's Travel Operating System";
@@ -129,7 +130,7 @@ function DiscoverCard({
   );
 }
 
-/** "Explore Odisha with|WayTero" → lead + accent segment. */
+/** "WayTero —|Cab Booking in Bhubaneswar, Odisha" → lead + accent segment. */
 function splitHeadline(raw: string): [string, string] {
   const at = raw.indexOf("|");
   if (at === -1) return [raw.trim(), ""];
@@ -177,6 +178,8 @@ export default function HeroSection({
   const trustSource = trustItems.length > 0 ? trustItems : DEFAULT_TRUST;
 
   const [lead, accentWord] = splitHeadline(headline);
+  // The pipe is a styling marker, not punctuation — image alts must not leak it.
+  const headlineText = [lead, accentWord].filter(Boolean).join(" ");
 
   return (
     <section className="relative isolate overflow-hidden bg-ink-900 text-white lg:flex lg:flex-1 lg:flex-col">
@@ -202,7 +205,7 @@ export default function HeroSection({
             <div className="absolute inset-0 lg:hidden">
               <Image
                 src={mobileImage}
-                alt={headline}
+                alt={headlineText}
                 fill
                 priority
                 sizes="100vw"
@@ -219,7 +222,7 @@ export default function HeroSection({
             <div className="absolute inset-x-0 bottom-[260px] top-0 hidden overflow-hidden lg:block">
               <Image
                 src={bgImage}
-                alt={headline}
+                alt={headlineText}
                 fill
                 priority
                 sizes="100vw"

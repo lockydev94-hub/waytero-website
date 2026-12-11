@@ -51,7 +51,9 @@ export const STATIC_SEO: Record<string, SeoContent> = {
     // Matches the homepage <h1> exactly — the page targets "cab booking in
     // Bhubaneswar, Odisha", and the old "Cab & Tour…" title competed with
     // the H1 instead of reinforcing it.
-    title: "Cab Booking in Bhubaneswar, Odisha",
+    // The brand leads: a young domain needs "WayTero" read before the
+    // keyword, the same way Uber/EaseMyTrip front their name in results.
+    title: "WayTero — Cab Booking in Bhubaneswar, Odisha",
     description:
       "Book local, airport and outstation cabs in Bhubaneswar with upfront fares, verified drivers and a local support desk. Odisha tours and hotels on one platform.",
     keywords: [
@@ -208,8 +210,15 @@ export function toMetadata(
   // any of them rendered bare. Fall back to the site-wide card instead.
   const socialImage = absoluteImage(seo.image);
   const socialSize = knownSocialImageSize(socialImage);
+  const normalizedTitle = normalizeTitle(seo.title);
+  // A brand-first title already carries "WayTero", so the root layout's
+  // "%s | WayTero" template would print the name twice. `absolute` skips the
+  // template and keeps the brand where it belongs — at the front.
+  const brandFirst = normalizedTitle
+    .toLowerCase()
+    .startsWith(BRAND.name.toLowerCase());
   return {
-    title: normalizeTitle(seo.title),
+    title: brandFirst ? { absolute: normalizedTitle } : normalizedTitle,
     description: seo.description,
     keywords: brandKeywords(seo.keywords),
     alternates: {
